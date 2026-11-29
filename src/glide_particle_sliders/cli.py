@@ -291,6 +291,11 @@ def live_check(model_dir, lock_file, dataset_file, cache_file, experiment_dir, *
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("response", help="Evaluate a single or merged decision readout")
+    p.add_argument("--adapter", required=True)
+    p.add_argument("--readout", required=True)
+    p.add_argument("--hidden", required=True, help="JSON file containing a [B,1024] hidden matrix")
+    p.add_argument("--strength", type=float, default=1.)
     p = sub.add_parser("prepare")
     p.add_argument("--model-dir", required=True); p.add_argument("--lock", default="native-model.lock.json")
     p.add_argument("--dataset", default="data/concise-preference-v1.json")
@@ -307,7 +312,13 @@ def main():
     p.add_argument("--cache", required=True); p.add_argument("--experiment", required=True)
     p.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
-    if args.command == "prepare":
+    if args.command == "response":
+        import torch
+        from .merge import open_inference
+        hidden = torch.tensor(json.loads(Path(args.hidden).read_text()), dtype=torch.float32)
+        with open_inference(args.adapter, options={"readout_file": args.readout}) as session:
+            print(json.dumps(session.response(hidden=hidden, strength=args.strength).tolist(), allow_nan=False))
+    elif args.command == "prepare":
         result = prepare_cache(args.model_dir, args.lock, args.dataset, args.cache, args.readout, threads=args.threads)
         write_json(str(args.cache) + ".receipt.json", result)
         print(json.dumps(result, sort_keys=True), flush=True)

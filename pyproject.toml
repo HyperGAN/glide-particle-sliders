@@ -15,6 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+merge = ["particle-slider-merging @ git+https://github.com/HyperGAN/particle-sliders.git@84c285b38c56d153fb76cd643bb47346579ae29b#subdirectory=packages/particle-slider-merging"]
 test = ["pytest>=8"]
 
 [project.scripts]
@@ -29,6 +30,11 @@ glide-normalized-readout-particles-v3 = "glide_particle_sliders.binding_normaliz
 glide-readout-particles = "glide_particle_sliders.binding:INFERENCE"
 glide-residual-critic-particles-v2 = "glide_particle_sliders.binding_residual_v2:INFERENCE"
 glide-normalized-readout-particles-v3 = "glide_particle_sliders.binding_normalized_v3:INFERENCE"
+
+[project.entry-points."particle_sliders.merge_backends"]
+"glide-llm" = "glide_particle_sliders.merge:merge"
+"glide" = "glide_particle_sliders.merge:merge"
+"glide-particle-sliders" = "glide_particle_sliders.merge:merge"
 
 [tool.setuptools.packages.find]
 where = ["src"]
