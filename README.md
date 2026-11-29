@@ -106,3 +106,13 @@ software qualification scope. Existing defaults, checkpoints and LR results
 keep their original routes.
 
 Earlier campaign receipts, including the full machine-readable run reports remain available in the [archived source](https://github.com/HyperGAN/glide-particle-sliders/tree/3719eace8e84acced3c37eed8a438ba79bf3bfce).
+
+## Merge GLiDE-0.4B decision readout adapters
+
+Install this package with `pip install ".[merge]"`. Create one safetensors file containing the independently routed sources and their signed strengths.
+
+```sh
+particle-slider-merge --model glide-llm --slider first.pt 0.75 --slider second.pt -0.4 --out merged.safetensors
+```
+
+Run `glide-particle-sliders response --adapter merged.safetensors --readout readout.pt --hidden hidden.json --strength 0.75` on the original encoder’s [B,1024] activation rows. Each source retains its own trained normalization. Outer strength zero bypasses the merged effect. This exact representation retains the native parameter banks and uses approximately their combined storage.

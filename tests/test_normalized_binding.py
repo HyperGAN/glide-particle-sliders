@@ -65,3 +65,35 @@ def test_both_declared_critics_update_with_no_ema(tmp_path):
             run.train()
             assert run.ema.decay is None and run.ema.values is None
             assert run.game.completed_steps == 2
+
+
+def test_merge_preserves_each_native_train_normalization(tmp_path):
+    import pytest
+    task = pytest.importorskip("particle_slider_merging.task")
+    from glide_particle_sliders.merge import merge, open_inference as open_readout
+
+    cache, readout, packet = fixture_cache(tmp_path)
+    paths = []
+    for index, shift in enumerate([0., 1.5]):
+        # Retain the same original encoder/readout, change the training rows.
+        hidden = packet["neutral_hidden"] + shift
+        neutral = torch.nn.functional.linear(hidden, packet["readout_weight"])[:, :2]
+        torch.save(dict(packet, neutral_hidden=hidden, neutral_logits=neutral,
+                        teacher_logits=neutral + .2), cache)
+        config = normalized.config(cache_file=str(cache), steps=2, batch=2, seed=11 + index)
+        path = tmp_path / f"readout-{index}.pt"
+        with normalized.BACKEND.open(config) as training:
+            training.train()
+            training.export_inference(path, selection="raw")
+        paths.append(path)
+    output = tmp_path / "merged.safetensors"
+    task.merge("glide", list(zip(paths, [.75, -.5])), output, provider=merge)
+    inputs = packet["neutral_hidden"]
+    options = {"readout_file": str(readout)}
+    with (open_readout(paths[0], options=options) as a,
+          open_readout(paths[1], options=options) as b,
+          open_readout(output, options=options) as merged):
+        off = a.response(hidden=inputs, strength=0.)
+        reference = a.response(hidden=inputs, strength=.75) + (b.response(hidden=inputs, strength=-.5) - off)
+        assert torch.allclose(merged.response(hidden=inputs), reference, rtol=2e-6, atol=2e-6)
+        assert torch.equal(merged.response(hidden=inputs, strength=0.), off)
