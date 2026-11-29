@@ -1,6 +1,10 @@
+import json
+
+import pytest
 import torch
 
 from glide_particle_sliders import MODEL_ID, MODEL_REVISION
+from glide_particle_sliders import cli
 from glide_particle_sliders.cli import run_experiment
 
 
@@ -23,6 +27,15 @@ def test_shared_experiment_selects_dev_then_reloads_raw_export(tmp_path):
     torch.save(dict(schema="glide-readout-model-v1", model_identity=identity,
                     readout_weight=weight, readout_bias=None), model)
     result = run_experiment(cache, model, tmp_path / "experiment", steps=4, rates=(.0001, .001), batch=2, threads=1)
+    selected, other = result["candidates"]
+    assert cli._selected_export(selected)["sha256"] == selected["export_packet_sha256"]
+    with pytest.raises(ValueError, match="selected candidate"):
+        cli._selected_export(dict(selected, export=other["export"]))
+    historical = dict(selected)
+    del historical["export_packet_sha256"]
+    assert cli._selected_export(historical)["sha256"] == selected["export_packet_sha256"]
+    with pytest.raises(ValueError, match="selected final checkpoint"):
+        cli._selected_export(dict(historical, export=other["export"]))
     assert result["resume_proof"]["exact_packet_match"]
     assert result["actual_updates"]["sweep"] == 8
     assert result["actual_updates"]["total_physical"] == 9
@@ -35,3 +48,23 @@ def test_shared_experiment_selects_dev_then_reloads_raw_export(tmp_path):
     else:
         assert result["winner"] is None
         assert "winner_test" not in result
+
+
+def test_live_check_rejects_substituted_heldout_inputs_before_encoder(tmp_path, monkeypatch):
+    cache = tmp_path / "cache.pt"
+    cache.write_bytes(b"fixture")
+    experiment = tmp_path / "experiment"
+    experiment.mkdir()
+    results = experiment / "results.json"
+    results.write_text(json.dumps(dict(cache_sha256=cli.sha256(cache), winner={"export": "unused"})))
+    row = dict(id="ordered-01", split="test", neutral={"state": "original prompt"})
+    dataset = tmp_path / "dataset.json"
+    dataset.write_text(json.dumps(dict(rows=[dict(row, neutral={"state": "different prompt"})])))
+    monkeypatch.setattr(cli, "load_readout_file",
+                        lambda *a, **kw: dict(splits=["test"], metadata=dict(dataset=[row])))
+    monkeypatch.setattr(cli, "load_glide", lambda *a, **kw: pytest.fail("encoder loaded"))
+    with pytest.raises(ValueError, match="Live TEST rows differ"):
+        cli.live_check("unused", "unused", dataset, cache, experiment)
+    cache.write_bytes(b"different cache")
+    with pytest.raises(ValueError, match="Live cache differs"):
+        cli.live_check("unused", "unused", dataset, cache, experiment)

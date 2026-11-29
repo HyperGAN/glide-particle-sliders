@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -106,6 +107,22 @@ def encode_requests(model, requests, *, batch_size=2):
     return torch.cat(hidden), torch.cat(logits), lengths
 
 
+def public_probability_error(requests, expected, responses):
+    """Compare every requested option in native order with its named public probability."""
+    errors = []
+    for request, row, response in zip(requests, expected, responses, strict=True):
+        choices = request["questions"]["preference"]["criteria"]
+        probabilities = response["answers"]["preference"]["probabilities"]
+        if set(probabilities) != set(choices) or len(choices) != 2:
+            raise ValueError("Public probabilities differ from the requested two choices")
+        for choice, value in zip(choices, row, strict=True):
+            error = abs(float(value) - probabilities[choice])
+            if not math.isfinite(error):
+                raise ValueError("Nonfinite public choice probability")
+            errors.append(error)
+    return max(errors)
+
+
 def prepare_cache(model_dir, lock_file, dataset_file, cache_file, readout_file, *, threads=4, batch_size=2):
     dataset_bytes = Path(dataset_file).read_bytes()
     dataset_sha256 = hashlib.sha256(dataset_bytes).hexdigest()
@@ -118,12 +135,8 @@ def prepare_cache(model_dir, lock_file, dataset_file, cache_file, readout_file, 
     # Public inference agreement is a separately exercised baseline, not a claim
     # based solely on sharing a loader. Reproduce the first two prompt shapes.
     public = model.decide_batch(requests[:2])
-    errors = []
-    for i, result in enumerate(public):
-        p = torch.softmax(logits[i, :2], -1)
-        observed = result["answers"]["preference"]["probabilities"]
-        errors.append(max(abs(float(p[j]) - observed[k]) for j, k in enumerate(observed)))
-    if max(errors) > 1e-5:
+    maximum_error = public_probability_error(requests[:2], torch.softmax(logits[:2, :2], -1), public)
+    if maximum_error > 1e-5:
         raise ValueError("direct native path differs from public decide probabilities")
     weight = model.network.readout.weight.detach().clone()
     cache = dict(schema="glide-readout-cache-v1", model_identity=identity,
@@ -131,7 +144,7 @@ def prepare_cache(model_dir, lock_file, dataset_file, cache_file, readout_file, 
                  neutral_logits=logits[0::2, :2], readout_weight=weight,
                  readout_bias=None, row_ids=[r["id"] for r in rows],
                  splits=[r["split"] for r in rows],
-                 metadata=dict(lengths=lengths, dataset_sha256=dataset_sha256, public_api_max_probability_error=max(errors),
+                 metadata=dict(lengths=lengths, dataset_sha256=dataset_sha256, public_api_max_probability_error=maximum_error,
                                dataset=rows, encoder_frozen=True))
     Path(cache_file).parent.mkdir(parents=True, exist_ok=True)
     if Path(cache_file).exists() or Path(readout_file).exists():
@@ -143,4 +156,4 @@ def prepare_cache(model_dir, lock_file, dataset_file, cache_file, readout_file, 
                     readout_weight=weight, readout_bias=None), readout_file)
     return dict(rows=len(rows), cache_sha256=sha256(cache_file),
                 readout_sha256=sha256(readout_file), identity=identity,
-                public_api_max_probability_error=max(errors))
+                public_api_max_probability_error=maximum_error)

@@ -10,14 +10,13 @@ import json
 import math
 from pathlib import Path
 import resource
-import shutil
 
 import torch
 
 from . import CORE_COMMIT, MODEL_REVISION
 from .binding import config, load_readout_file, ReadoutSlider
 from .evaluation import diagnostics, position_bias
-from .native import prepare_cache, load_glide, encode_requests, sha256
+from .native import prepare_cache, load_glide, encode_requests, public_probability_error, sha256
 
 
 def write_json(path, value):
@@ -151,7 +150,8 @@ def run_experiment(cache_file, readout_file, output_dir, *, steps=128, rates=(.0
                 if run.ema.values is not None or run.ema.decay is not None:
                     raise RuntimeError("weight EMA unexpectedly enabled")
                 candidate["export"] = str(candidate_dir / "raw-inference.pt")
-                run.export_inference(candidate["export"], selection="raw")
+                exported = run.export_inference(candidate["export"], selection="raw")
+                candidate["export_packet_sha256"] = exported["sha256"]
                 candidate["final_checkpoint"] = str(candidate_dir / f"step-{steps}.pt")
                 candidate["status"] = "completed"
                 candidate["completed_steps"] = run.game.completed_steps
@@ -210,22 +210,51 @@ def run_experiment(cache_file, readout_file, output_dir, *, steps=128, rates=(.0
     return report
 
 
+def _selected_export(winner):
+    from particle_sliders.inference import read_inference
+
+    packet = read_inference(winner["export"])
+    if packet["origin"]["completed_steps"] != winner["completed_steps"]:
+        raise ValueError("RAW export differs from the selected training step")
+    if "export_packet_sha256" in winner:
+        if packet["sha256"] != winner["export_packet_sha256"]:
+            raise ValueError("RAW export differs from the selected candidate")
+    else:
+        # Earlier selections pinned their final FULL packet, before RAW hashes
+        # were included in the experiment report.
+        from particle_sliders.lifecycle import read_packet
+        full = read_packet(winner["final_checkpoint"])
+        game = full["payload"]["game"]
+        if (full["sha256"] != winner["snapshots"][-1]["packet_sha256"]
+                or game["completed_steps"] != winner["completed_steps"]
+                or game["network"].keys() != packet["network"].keys()
+                or any(not torch.equal(value, packet["network"][name])
+                       for name, value in game["network"].items())):
+            raise ValueError("RAW export differs from the selected final checkpoint")
+    return packet
+
+
 def live_check(model_dir, lock_file, dataset_file, cache_file, experiment_dir, *, threads=4):
     """Re-load the 0.4B encoder in a fresh process and attach the exported head."""
-    from particle_sliders.inference import read_inference, native_identity
+    from particle_sliders.inference import native_identity
     from .binding import NativeReadoutResponse, PROTOCOL
     root = Path(experiment_dir)
     result = json.loads((root / "results.json").read_text())
     if result["winner"] is None:
         raise ValueError("No unique winner; the tied raw exports are listed in results.json")
+    if sha256(cache_file) != result["cache_sha256"]:
+        raise ValueError("Live cache differs from the selected experiment")
     cache = load_readout_file(cache_file, cache=True)
+    selection = cache["metadata"]["dataset"]
+    indices = [i for i, split in enumerate(cache["splits"]) if split == "test"]
+    heldout = [row for row in json.loads(Path(dataset_file).read_bytes())["rows"] if row["split"] == "test"]
+    if not indices or heldout != [selection[i] for i in indices]:
+        raise ValueError("Live TEST rows differ from the selected experiment")
+    indices = indices[:4]
+    packet = _selected_export(result["winner"])
     model, identity = load_glide(model_dir, lock_file, threads=threads)
     if identity != cache["model_identity"]:
         raise ValueError("live model identity differs from the training model")
-    packet = read_inference(result["winner"]["export"])
-    selection = json.loads(Path(dataset_file).read_text())["rows"]
-    # Same original/swapped TEST group plus a different TEST group.
-    indices = [i for i, r in enumerate(selection) if r["split"] == "test"][:4]
     requests = [selection[i]["neutral"] for i in indices]
     hidden, direct_logits, _ = encode_requests(model, requests, batch_size=2)
     slider = ReadoutSlider(model.network.readout, model_identity=identity)
@@ -245,13 +274,10 @@ def live_check(model_dir, lock_file, dataset_file, cache_file, experiment_dir, *
             with slider.scaled(scale):
                 public = model.decide_batch(requests)
             expected = torch.softmax(slider.response(hidden, strength=scale).detach().double(), -1)
-            errors = []
-            for row, response in zip(expected, public):
-                p = response["answers"]["preference"]["probabilities"]
-                errors.append(max(abs(float(row[j]) - p[k]) for j, k in enumerate(p)))
-            if max(errors) > 2e-5:
+            maximum_error = public_probability_error(requests, expected, public)
+            if maximum_error > 2e-5:
                 raise RuntimeError("full native public API differs from cached adapter")
-            values.append(dict(strength=scale, max_probability_error=max(errors), responses=public))
+            values.append(dict(strength=scale, max_probability_error=maximum_error, responses=public))
         report = dict(model_identity=identity, public_live_checks=values, example_ids=[selection[i]["id"] for i in indices],
                       zero_exact_native=True, raw_export=True, encoder_frozen=not any(p.requires_grad for p in model.network.model.parameters()),
                       direct_logits_max_cache_difference=float((direct_logits[:, :2] - cache["neutral_logits"][indices]).abs().max()),
