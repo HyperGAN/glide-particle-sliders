@@ -1,5 +1,6 @@
 """Counterfactual order-averaged decisions on saved logits, with native OFF."""
 from collections import defaultdict
+import math
 import torch
 
 from score.decisions import score, summary
@@ -24,7 +25,7 @@ def audit(detail, rows):
             raise ValueError(f"not an option reversal: {group}")
         # Align by content before averaging; take log probabilities for the
         # two-choice decision/calibration reader. Native logits stay intact.
-        logp = torch.logaddexp(on[i].log_softmax(0), on[j].log_softmax(0).flip(0)) - __import__("math").log(2)
+        logp = torch.logaddexp(on[i].log_softmax(0), on[j].log_softmax(0).flip(0)) - math.log(2)
         collapsed[i], collapsed[j] = logp, logp.flip(0)
     aggregate = score([ids[r["id"]] for r in records], off, collapsed)
     return dict(native_margin=detail["margin"], probability_readout=summary(aggregate),

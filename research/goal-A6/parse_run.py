@@ -1,5 +1,6 @@
 """Read product pins and exact files that generated each native result."""
 import json
+import os
 import re
 import subprocess
 import tomllib
@@ -12,7 +13,7 @@ def parse(prod, out=None, split="dev", tuned=False):
     pin = next(re.search(r"@([a-f0-9]{40})#", d)[1] for d in deps if d.startswith("particle-sliders-core "))
     # Resolve the core manifest at the Git pin, rather than using the application
     # version or a transient environment as the declared ParticleGAN dependency.
-    core = Path(__import__("os").environ["A6_CORE_REPO"])
+    core = Path(os.environ["A6_CORE_REPO"])
     manifest = subprocess.check_output(["git", "-C", core, "show", f"{pin}:packages/particle-sliders-core/pyproject.toml"], text=True)
     pg = next(d.split("==")[1] for d in tomllib.loads(manifest)["project"]["dependencies"] if d.startswith("particlegan=="))
     parsed = dict(core_commit=pin, particlegan=pg)
