@@ -18,6 +18,8 @@ def train(args):
     root = args.out
     root.mkdir(parents=True, exist_ok=True)
     raw = root / "raw-inference.pt"
+    if (root / "catastrophic.json").exists():
+        raise RuntimeError("an earlier qualified integrity failure stopped this seed; see catastrophic.json")
     cfg = backend.config(cache_file=str(args.cache.resolve()), steps=512, batch=args.batch,
                          seed=args.seed, critic="residual64", device="cpu", ema_decay=None,
                          lr=.001, d_lr_mult=3., prior_lr_mult=3.)
@@ -47,10 +49,10 @@ def train(args):
             slider = session.game.backend.slider
             with torch.no_grad():
                 if not torch.equal(slider.response(probe, strength=0.), exact_off):
-                    raise ValueError(f"broken native OFF at step {stop}")
+                    raise FloatingPointError(f"broken native OFF at step {stop}")
                 on = slider.response(probe, strength=1.)
                 if on.shape != exact_off.shape or not torch.isfinite(on).all():
-                    raise ValueError(f"invalid native choices at step {stop}")
+                    raise FloatingPointError(f"invalid native choices at step {stop}")
             session.checkpoint(root / f"full-{stop}.pt")
             print(json.dumps({"updates": stop, "budget": 512}), flush=True)
         if not raw.exists():
@@ -119,9 +121,13 @@ def main():
         raise RuntimeError("less than 16 GiB available")
     torch.set_num_threads(1)
     torch.set_num_interop_threads(1)
-    if args.split == "dev":
-        train(args)
-    evaluate(args)
+    try:
+        if args.split == "dev":
+            train(args)
+        evaluate(args)
+    except FloatingPointError as error:
+        write_json(args.out / "catastrophic.json", dict(error=str(error), seed=args.seed, batch=args.batch))
+        raise
     print(json.dumps({"seed": args.seed, "batch": args.batch, "split": args.split,
                       "packet_sha256": read_inference(args.out / "raw-inference.pt")["sha256"]}))
 
