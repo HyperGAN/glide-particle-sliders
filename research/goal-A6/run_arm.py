@@ -26,6 +26,10 @@ def train(args):
         if record["config"] != cfg.as_dict() or record["cache_sha256"] != sha256(args.cache) or record["raw_sha256"] != sha256(raw):
             raise ValueError("existing training identity differs")
         return
+    packet = load_readout_file(args.cache, cache=True)
+    dev_indices = [i for i, split in enumerate(packet["splits"]) if split == "dev"]
+    probe = packet["neutral_hidden"][dev_indices]
+    exact_off = torch.nn.functional.linear(probe, packet["readout_weight"])[:, :2]
     with backend.BACKEND.open(cfg) as session:
         if session.ema.decay is not None or session.ema.values is not None:
             raise ValueError("weight EMA enabled")
@@ -40,11 +44,18 @@ def train(args):
             session.train(stop_after=stop)
             if session.game.completed_steps != stop:
                 raise ValueError("incomplete training interval")
+            slider = session.game.backend.slider
+            with torch.no_grad():
+                if not torch.equal(slider.response(probe, strength=0.), exact_off):
+                    raise ValueError(f"broken native OFF at step {stop}")
+                on = slider.response(probe, strength=1.)
+                if on.shape != exact_off.shape or not torch.isfinite(on).all():
+                    raise ValueError(f"invalid native choices at step {stop}")
             session.checkpoint(root / f"full-{stop}.pt")
             print(json.dumps({"updates": stop, "budget": 512}), flush=True)
         if not raw.exists():
             session.export_inference(raw, selection="raw")
-        hidden = load_readout_file(args.cache, cache=True)["neutral_hidden"][:2]
+        hidden = packet["neutral_hidden"][:2]
         expected = session.game.backend.slider.response(hidden).detach()
         with open_inference(raw, backend=backend.INFERENCE, operation="response",
                             options={"readout_file": str(args.readout)}) as inference:
