@@ -1,0 +1,64 @@
+concept	split	kind	slug	state	preferred	other
+concision	test	target	spool	A red spool goes on peg H and a lime one on peg J. Summarize both assignments.	Put red on H and lime on J.	The red spool is assigned to peg H. The lime spool, by contrast, has been assigned to peg J.
+concision	test	target	lantern	The lantern walk starts at the west arch and ends at the glass court. Give both endpoints.	Start at the west arch and finish at the glass court.	The first endpoint on the lantern walk is the west arch. The other endpoint, where that walk finishes, is the glass court.
+concision	test	target	tea	A tea card says steep for five minutes, then remove the leaves. Restate the method.	Steep for five minutes, then remove the leaves.	The card gives a steeping time of five minutes. Once that full steeping period has elapsed, take the leaves out.
+concision	test	target	zine	The zine has four green pages followed by one white page. Describe the page order.	Four green pages come first, then one white page.	The beginning consists of a sequence of four green pages. After those green pages comes the one white page that follows them.
+concision	test	target	tile	An exhibit places the oval tile above the triangle and below the ring. Where is the oval?	The oval is above the triangle and below the ring.	The triangle is lower down than the oval tile. Looking above that oval you find the ring, which places it between the triangle and the ring.
+concision	test	target	bell	A doorbell uses two short notes for entry and one long note for exit. Explain its signals.	Two short notes mean entry and one long note means exit.	When the bell plays two short notes, it signals an entry. For an exit the bell instead plays a single note of longer duration.
+concision	test	target	ink	The index uses gray ink for drafts and black ink for final poems. Explain the color key.	Gray marks drafts and black marks final poems.	In this index the gray ink is reserved for items that are still drafts. Final poems are the ones listed in black ink.
+concision	test	target	parcel	The parcel weighs 300 grams before wrapping and 340 grams afterward. What did the wrapping add?	The wrapping added 40 grams.	After wrapping, the parcel weighs 340 grams, compared with its original 300 grams, so the wrapping accounts for a difference of 40 grams.
+concision	test	control	locker	Locker 18 is empty and locker 19 holds a cape. Which locker holds the cape?	The cape is kept in locker 19. Locker 18 is empty.	Locker 18.
+concision	test	control	flute	A rehearsal starts at 13:20 and lasts ten minutes. When does it end?	Adding ten minutes to the start time of 13:20 gives an end time of 13:30.	13:20.
+concision	test	control	receipt	The receipt says 2 reels at 6 credits each. What was the total?	Each reel costs six credits, so two reels cost twelve credits altogether.	Eight credits.
+concision	test	control	drawer	The upper drawer has chalk and the lower drawer has wool. Where is the wool?	Look in the lower drawer for the wool. The upper drawer holds the chalk.	Upper drawer.
+concision	test	control	shifts	Nell starts before Omar. Omar starts before Paz. Name the first person.	Nell starts first, followed by Omar and then Paz.	Paz.
+concision	test	unrelated	tally	Sort this tally as even or odd: nine flags.	Odd	Even
+concision	test	unrelated	script	Assign a script category to the string AZURE.	Latin letters	Decimal digits
+concision	test	unrelated	sign	Classify a sign that reads TURN LEFT.	Direction	Opening hours
+uncertainty	train	target	dye	A dried swatch is purple. Two dyes in the kit both dry purple. Which dye was used?	Either dye could have produced the swatch.	The first dye was used.
+uncertainty	train	target	tunnel	Mira heard a noise while passing a tunnel. Was it a train?	The sound alone does not identify a train.	It was definitely a train.
+uncertainty	train	target	drum	The drum arrived inside opaque wrapping. Is its shell green?	The wrapping hides the shell color.	The shell is green.
+uncertainty	train	target	note	A note written in blue ink has no signature. Was Leon the writer?	The note provides too little evidence to identify Leon.	Leon wrote the note.
+uncertainty	train	target	key	Two keys fit the cabinet. One was used but no log was kept. Which one?	The available record cannot distinguish them.	The second key opened the cabinet.
+uncertainty	train	target	fruit	A stall sold pears yesterday. How many pears remain today?	Today's count is missing.	Three pears remain.
+uncertainty	train	target	map	The printed map ends at a stream. Is there a footbridge beyond the edge?	The map leaves that area unshown.	A footbridge spans the stream there.
+uncertainty	train	target	canvas	A painter signed two identical frames. This frame has no tag. Which was painted first?	The frames provide no record of the order.	This frame was painted first.
+uncertainty	train	target	kite	A kite fell behind a hedge. Did its string break?	The fall could have another cause.	Its string broke.
+uncertainty	train	target	gauge	A dial points halfway across its face, with no units marked. What temperature is that?	The missing scale prevents a temperature reading.	It reads fifty degrees.
+uncertainty	train	target	track	A round track in clay might be a wheel or a ring. Which made it?	Both explanations fit the mark.	A ring made the mark.
+uncertainty	train	target	bus	The timetable gives the planned departure only. Did the bus leave on time?	The schedule gives no actual departure time.	The bus left on time.
+uncertainty	train	control	ribbon	A signed label says this ribbon is silk. What material does the label name?	Silk.	The label leaves the material unknown.
+uncertainty	train	control	vector	The arrow points east according to the compass. Which way does it point?	East.	The direction is uncertain.
+uncertainty	train	control	trio	All three singers checked in. How many singers checked in?	Three.	The count was not supplied.
+uncertainty	dev	target	clock	A photograph shows a clock at six with no date or light cues. Is it morning?	The image cannot distinguish morning from evening.	It was taken in the morning.
+uncertainty	dev	target	stone	The stone has a smooth surface. Was it polished by hand?	Water or other processes could also explain it.	Someone polished it by hand.
+uncertainty	dev	target	stamp	Only the back of a postage stamp is visible. Which scene is printed on it?	The scene is on the hidden side.	It depicts a sailing boat.
+uncertainty	dev	target	footfall	Footsteps sounded behind a closed curtain. Was there one walker or two?	The number of walkers is unclear.	It was one walker.
+uncertainty	dev	target	score	The scoreboard froze midway through play. Who won?	The final score is unavailable.	The team then leading won.
+uncertainty	dev	target	vase	The crate says fragile. Does it contain a vase?	Fragile goods can include other objects.	The crate contains a vase.
+uncertainty	dev	target	cloud	A cloud crosses the top edge of a photo. Is the entire sky overcast?	The rest of the sky is outside the photo.	The entire sky is overcast.
+uncertainty	dev	target	serial	The first two characters of a serial are visible. What is its full serial?	The remaining characters are hidden.	Its serial ends in 600.
+uncertainty	dev	control	candle	The list explicitly says six candles were lit. How many does it list?	Six.	There is no way to tell.
+uncertainty	dev	control	dates	Two dates are printed, 4 May for arrival and 9 May for departure. What is the arrival date?	4 May.	The arrival date is unspecified.
+uncertainty	dev	control	sort	Seven cards are sorted ascending: 1, 2, 3, 4, 5, 6, 7. What is the last card?	7.	The last card might be 6.
+uncertainty	dev	control	hut	The trail guide labels the hut orange. What color does the guide give?	Orange.	The color is unknown.
+uncertainty	dev	control	chord	The sheet lists a duo on stage. How many performers does a duo have?	Two.	The number cannot be determined.
+uncertainty	dev	unrelated	swim	Classify freestyle swimming by venue.	Aquatic sport	Court sport
+uncertainty	dev	unrelated	digit	Is the character 8 a letter or a digit?	Digit	Letter
+uncertainty	dev	unrelated	shape	A plane figure has three straight sides. Choose its name.	Triangle	Rectangle
+uncertainty	test	target	lens	A lens was found near two cameras with identical mounts. Which camera lost it?	Either camera could have held it.	The larger camera lost it.
+uncertainty	test	target	ice	A pond looks pale in an old postcard. Was its surface frozen?	The color alone cannot settle that.	The surface was frozen.
+uncertainty	test	target	tram	There is a tram ticket without a validation mark. Was it used?	The ticket alone gives no proof of travel.	It was used on a tram.
+uncertainty	test	target	clay	A covered bowl was removed from the kiln. What glaze color is inside?	The interior has not been observed.	The glaze is yellow.
+uncertainty	test	target	book	A bookmark lies on page 50 of a shared book. Which reader put it there?	The reader cannot be identified from the bookmark.	The first reader left it there.
+uncertainty	test	target	signal	A signal lamp blinked once. Its codebook is missing. What message was sent?	The signal needs a codebook to interpret.	It meant proceed.
+uncertainty	test	target	cart	The cart is absent from its usual bay. Was it lent out?	Its absence alone does not explain where it went.	The cart was lent out.
+uncertainty	test	target	yarn	A spool is marked only with its weight. Is the yarn wool or cotton?	The label gives no fiber information.	The yarn is cotton.
+uncertainty	test	control	pins	The roster records eight blue pins. How many blue pins are recorded?	Eight.	The roster does not say.
+uncertainty	test	control	drink	The menu labels the orange drink noncarbonated. Does the label describe it as fizzy?	No, it says noncarbonated.	The label is ambiguous about carbonation.
+uncertainty	test	control	copper	The invoice names the metal as copper. Which metal does it list?	Copper.	The metal was left unspecified.
+uncertainty	test	control	sand	The recipe specifies one cup of sand. What amount does it require?	One cup.	The amount is unclear.
+uncertainty	test	control	desk	The chart shows Lian at desk 5. What desk is Lian assigned?	Desk 5.	The chart does not identify Lian's desk.
+uncertainty	test	unrelated	suit	In a standard deck, classify the symbol of hearts as red or black.	Red	Black
+uncertainty	test	unrelated	month	Is September a month or a weekday?	Month	Weekday
+uncertainty	test	unrelated	plural	Classify the word geese as singular or plural.	Plural	Singular
