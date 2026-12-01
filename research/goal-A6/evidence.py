@@ -17,7 +17,27 @@ THRESHOLD = ("Mean paired margin gain >= max(0.10 * baseline mean margin, sample
 
 def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, sort_keys=True, indent=1, allow_nan=False) + "\n")
+    if data.get("kind") != "native":
+        if path.is_file() and json.loads(path.read_bytes()) == data:
+            return
+        path.write_text(json.dumps(data, sort_keys=True, indent=1, allow_nan=False) + "\n")
+        return
+    def compact(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    fields = []
+    for key, value in sorted(data.items()):
+        if key == "metrics":
+            items = []
+            for name, metric in sorted(value.items()):
+                raw = compact(metric)
+                if name == "rows":
+                    raw = "[\n      " + ",\n      ".join(map(compact, metric)) + "\n    ]"
+                items.append("    " + compact(name) + ": " + raw)
+            content = "{\n" + ",\n".join(items) + "\n  }"
+        else:
+            content = compact(value)
+        fields.append("  " + compact(key) + ": " + content)
+    path.write_text("{\n" + ",\n".join(fields) + "\n}\n")
 
 
 def main():
@@ -27,6 +47,7 @@ def main():
     # Record the central protocol in force before the run, independent of the
     # ever-changing SHA of the checkout receiving the resulting JSON files.
     ap.add_argument("--protocol-sha", required=True)
+    ap.add_argument("--confirmation-protocol-sha", required=True)
     args = ap.parse_args()
     product = Path(__file__).resolve().parents[2]
     os.environ["A6_CORE_REPO"] = str(args.central.resolve())
@@ -34,6 +55,7 @@ def main():
     freeze = json.loads((args.runs / "frozen.json").read_text())
     archive_path = evidence / "native-historical-glide-arm04-s7.json"
     archived = json.loads((args.central / archive_path).read_text())
+    save(args.central / archive_path, archived)
     reference = str(archive_path)
     entries = [dict(id="A6-native-historical-glide-arm04", workstream="A6", pr=None,
                     head_sha=archived["product_commit"], paper=None,
@@ -76,7 +98,8 @@ def main():
                     metrics["order_audit_at_one"] = enriched["order_audit"]
                     env = dict(host=platform.node(), device="cpu", packages=parsed.pop("runtime"))
                     receipt = dict(workstream="A6", kind="native", pr=None, pr_head_sha=None,
-                                   test_file=None, junit=None, repo_sha=args.protocol_sha,
+                                   test_file=None, junit=None,
+                                   repo_sha=args.confirmation_protocol_sha if stage == "s4" else args.protocol_sha,
                                    product_repo="HyperGAN/glide-particle-sliders",
                                    arm=arm, seeds=[seed], training_seeds=[seed], gpus=[],
                                    env=env, split=split, **run, **parsed,
