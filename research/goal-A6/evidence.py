@@ -99,11 +99,17 @@ def main():
                                                     baseline=[r["metrics"]["margin"] for r in base]),
                                                     receipt=receipts[0], receipts={"native": receipts}),
                                     chain=dict(depends_on=[], superseded_by=None),
-                                    seat="strength" if tuned else "lr_budget", admissibility="admissible", variant=None,
+                                    seat="strength" if tuned else "lr_budget",
+                                    admissibility="admissible_variant" if tuned else "admissible",
+                                    variant=("Sweep saved RAW constant strengths under fixed development "
+                                             "collateral and calibration limits." if tuned else None),
                                     applications=["text-decisions"], disposition="record",
                                     production_check="The product live-check must pass on any numerical winner.",
-                                    reassign=None, pr_action="none", pr_action_approved=None, sources=[],
-                                    decision=result, notes="Product-native factor; numerical result is split-specific."))
+                                    reassign=None, pr_action="none", pr_action_approved=None,
+                                    sources=["R7-224"] if tuned else [],
+                                    decision=result, notes=("Pre-registered scalar factor corresponds to R7-224's "
+                                    "outside-boundary variant at 2c84b7ccc9ccbba500fe2459ef723acd612173cf."
+                                    if tuned else "Product-native factor; numerical result is split-specific.")))
     dest = args.central / "docs/research/ledger/A6.jsonl"
     dest.write_text("".join(json.dumps(e, sort_keys=True, allow_nan=False) + "\n" for e in entries))
     save(args.central / evidence / "development-freeze.json", freeze)
