@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+from statistics import mean, stdev
 import subprocess
 import sys
 import time
@@ -81,9 +82,16 @@ def freeze(runs):
                 eligible.append("batch16-tuned")
         gains = dict(**single, **combinations)
         winner = max(eligible, key=lambda s: gains[s]["gain"]) if eligible else None
-        panels[concept] = dict(single=single, combinations=combinations, winner=winner)
+        means = [mean(r["metrics"]["margin"] for r in score_rows(runs, concept, s, "dev"))
+                 for s in ("baseline", *single)]
+        sd_base = stdev(r["metrics"]["margin"] for r in baseline)
+        panels[concept] = dict(single=single, combinations=combinations, winner=winner,
+                               sd_base=sd_base, saturated=max(means)-min(means) <= sd_base)
     # Cross-concept transfer tests the primary development choice unchanged as a
     # method; each secondary RAW already froze its scalar on secondary development.
+    if all(panels[c]["saturated"] for c in CONCEPTS):
+        write(runs / "saturation.json", panels)
+        raise RuntimeError("all development margins within baseline SD on both concepts; see A6 section 13")
     primary = panels["concision"]["winner"]
     cells = list(dict.fromkeys(["baseline", *([primary] if primary else []),
                                *(["batch16", "tuned"] if primary == "batch16-tuned" else [])]))
