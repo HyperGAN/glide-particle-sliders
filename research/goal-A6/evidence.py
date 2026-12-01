@@ -32,7 +32,19 @@ def main():
     os.environ["A6_CORE_REPO"] = str(args.central.resolve())
     evidence = Path("docs/research/receipts/A6")
     freeze = json.loads((args.runs / "frozen.json").read_text())
-    entries = []
+    archive_path = evidence / "native-historical-glide-arm04-s7.json"
+    archived = json.loads((args.central / archive_path).read_text())
+    reference = str(archive_path)
+    entries = [dict(id="A6-native-historical-glide-arm04", workstream="A6", pr=None,
+                    head_sha=archived["product_commit"], paper=None,
+                    claim="The original arm-04 RAW reproduces the published binary gain on the 16 development targets.",
+                    verdict="partial", reproduced=dict(at_head="pass", on_main="n/a", seeds=[7],
+                    metric="intended margin ON minus OFF", threshold="Binary intended flip gain 1.0 with exact OFF.",
+                    values=dict(arm=archived["score"]["per_seed"]), receipt=reference, receipts={"native":[reference]}),
+                    seat="lr_budget", admissibility="admissible", applications=["text-decisions"],
+                    chain=dict(depends_on=[], superseded_by=None), variant=None, reassign=None, sources=[],
+                    production_check="Separate current five-seed replication.", disposition="record",
+                    pr_action="none", pr_action_approved=None, notes="Replayed saved historical export, no new updates.")]
     for concept in CONCEPTS:
         panel = freeze["panels"][concept]
         stages = {"s2": ["baseline", *panel["single"]], "s3": list(panel["combinations"]),
