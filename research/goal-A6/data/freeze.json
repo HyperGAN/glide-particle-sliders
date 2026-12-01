@@ -1,0 +1,70 @@
+{
+  "concision": {
+    "file_sha256": "34b74050bdc3e76b0bd32d3af762b5de55fd0559a5f30491e1a64d9628ad3c14",
+    "panels": {
+      "dev": {
+        "groups": 22,
+        "kinds": {
+          "control": 4,
+          "target": 16,
+          "unrelated": 24
+        },
+        "rows": 44,
+        "sha256": "89b95c8dd7d583d0dfa313feae0a9519ddf3d2b261acb17c59213564f374a84d"
+      },
+      "test": {
+        "groups": 16,
+        "kinds": {
+          "control": 10,
+          "target": 16,
+          "unrelated": 6
+        },
+        "rows": 32,
+        "sha256": "8121a77c80126ba5cf1d206f4e6cdfd285d34d23979b234e264e4052ebfcd714"
+      },
+      "train": {
+        "groups": 26,
+        "kinds": {
+          "control": 4,
+          "target": 48
+        },
+        "rows": 52,
+        "sha256": "be276c3ec2c1493f2e2646a50b50e375afdd0a994608a713ff8aac977dbb3235"
+      }
+    }
+  },
+  "uncertainty": {
+    "file_sha256": "ecf074d630054cb702e2f237c68147ca2fc225e53b769ae2a1587910e0590536",
+    "panels": {
+      "dev": {
+        "groups": 16,
+        "kinds": {
+          "control": 10,
+          "target": 16,
+          "unrelated": 6
+        },
+        "rows": 32,
+        "sha256": "e6daf86fea454d30d80c62ac79358a765097dfc7a5b2bb026650a9fc0ed44ea1"
+      },
+      "test": {
+        "groups": 16,
+        "kinds": {
+          "control": 10,
+          "target": 16,
+          "unrelated": 6
+        },
+        "rows": 32,
+        "sha256": "5be00a45d69d983a0386f2674e53e5cd7ead04aa0f19251d93dd50b881cc8ede"
+      },
+      "train": {
+        "groups": 15,
+        "kinds": {
+          "control": 6,
+          "target": 24
+        },
+        "rows": 30,
+        "sha256": "7ab7d5036d87d0908312205db1138121390b28e8e76f39820e45896199a8c518"
+      }
+    }
+  }
+}
