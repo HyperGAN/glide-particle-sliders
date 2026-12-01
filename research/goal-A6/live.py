@@ -29,7 +29,7 @@ def main():
     if sha256(raw) != evidence["raw_sha256"]:
         raise ValueError("live RAW differs from held-out evaluation")
     packet = read_inference(raw)
-    exp = args.run / "live"
+    exp = args.run / f"live-{args.strength:g}"
     exp.mkdir(exist_ok=True)
     write_json(exp / "results.json", dict(cache_sha256=sha256(args.cache), winner=dict(export=str(raw),
                completed_steps=512, export_packet_sha256=packet["sha256"])))
