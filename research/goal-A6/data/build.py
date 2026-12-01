@@ -53,11 +53,21 @@ def build(output):
             assert state not in historical_states | used, case
             used.add(state)
             datasets[case["concept"]].extend(expand(case))
+    frozen = json.loads((HERE / "freeze.json").read_bytes())
     for concept, rows in datasets.items():
         assert len({r['id'] for r in rows}) == len(rows)
         path = output / f"{concept}.json"
-        path.write_text(json.dumps({"rows": rows}, sort_keys=False, indent=2) + "\n")
-        print(concept, hashlib.sha256(path.read_bytes()).hexdigest(), len(rows))
+        data = (json.dumps({"rows": rows}, sort_keys=False, indent=2) + "\n").encode()
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != frozen[concept]["file_sha256"]:
+            raise ValueError(f"{concept} differs from the frozen experiment")
+        for split, panel in frozen[concept]["panels"].items():
+            selected = [r for r in rows if r["split"] == split]
+            encoded = json.dumps(selected, sort_keys=True, separators=(",", ":")).encode()
+            if hashlib.sha256(encoded).hexdigest() != panel["sha256"]:
+                raise ValueError(f"{concept} {split} differs from its frozen panel")
+        path.write_bytes(data)
+        print(concept, digest, len(rows))
 
 
 if __name__ == "__main__":
