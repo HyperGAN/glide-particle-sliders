@@ -112,7 +112,7 @@ def main():
         train(args)
     evaluate(args)
     print(json.dumps({"seed": args.seed, "batch": args.batch, "split": args.split,
-                      "raw_sha256": read_inference(args.out / "raw-inference.pt")["sha256"]}))
+                      "packet_sha256": read_inference(args.out / "raw-inference.pt")["sha256"]}))
 
 
 if __name__ == "__main__":
