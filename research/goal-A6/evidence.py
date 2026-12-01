@@ -79,7 +79,7 @@ def main():
                 batch, tuned = CELLS[slug]
                 readings = score_rows(args.runs, concept, slug, split)
                 result = None if slug == "baseline" else gates(base, readings)
-                receipts, margins, commits = [], [], set()
+                receipts, margins, commits, cli_failures = [], [], set(), []
                 for seed in SEEDS:
                     root = run_dir(args.runs, concept, batch, seed)
                     run = json.loads((root / f"{split}-execution.json").read_text())
@@ -96,6 +96,15 @@ def main():
                     # Retain both native logits in each row. Other alpha probes
                     # and the order-averaging diagnostic only need aggregates.
                     metrics["order_audit_at_one"] = enriched["order_audit"]
+                    live = root / f"live-{parsed['strength']:g}"
+                    if stage == "s4" and (live / "product-cli.json").is_file():
+                        cli = json.loads((live / "product-cli.json").read_text())
+                        replay = json.loads((live / "v3-replay.json").read_text())
+                        if replay["raw_sha256"] != parsed["raw_sha256"]:
+                            raise ValueError("live RAW differs from held-out evidence")
+                        metrics["live_check"] = dict(product_cli=cli, normalized_v3_replay=replay)
+                        if cli["exit_code"] != 0:
+                            cli_failures.append(dict(seed=seed, exit_code=cli["exit_code"], error=cli["tail"][-1]))
                     env = dict(host=platform.node(), device="cpu", packages=parsed.pop("runtime"))
                     receipt = dict(workstream="A6", kind="native", pr=None, pr_head_sha=None,
                                    test_file=None, junit=None,
@@ -130,7 +139,9 @@ def main():
                                     production_check="The product live-check must pass on any numerical winner.",
                                     reassign=None, pr_action="none", pr_action_approved=None,
                                     sources=["R7-224"] if tuned else [],
-                                    decision=result, notes=("Pre-registered scalar factor corresponds to R7-224's "
+                                    decision=result, live_cli_failures=cli_failures,
+                                    future_work=("Dispatch the shipped live-check using the normalized-v3 "
+                                    "export backend and protocol." if cli_failures else None), notes=("Pre-registered scalar factor corresponds to R7-224's "
                                     "outside-boundary variant at 2c84b7ccc9ccbba500fe2459ef723acd612173cf."
                                     if tuned else "Product-native factor; numerical result is split-specific.")))
     dest = args.central / "docs/research/ledger/A6.jsonl"

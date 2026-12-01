@@ -34,3 +34,17 @@ Each run directory retains the export, training config, exact commands and panel
 For a selected run, invoke `live.py` in a fresh process with its exact cache, generated dataset, readout, RAW run directory, model directory, and frozen strength. It runs the shipped `live-check` command and records its exit. A separate replay attaches the normalized-v3 export to the real encoder and checks public probabilities at OFF, .5, 1 and the frozen strength. Both results appear separately.
 
 The historical arm-04 scorer in `historical.py` needs the original 0.13.0/0.9.5 product environment plus the archived cache, readout, RAW and fresh104 unrelated cache. It checks the expected hashes before rereading outputs. The central recipe card records the current five-seed comparisons and links the small JSON receipts. Weights and encoded tensors stay local.
+
+## Audit the evidence
+
+From the final research checkout, point `A6_CORE_REPO` to a clone of HyperGAN/particle-sliders that contains the product's pinned core commit. Pass a new local scratch directory to the RAW replay. The parent repository stores the two protocol revisions and the resulting ledger.
+
+```sh
+.venv/bin/python research/goal-A6/replay.py "$runs" artifacts/a6 /tmp/a6-replay
+.venv/bin/python research/goal-A6/evidence.py "$runs" "$A6_CORE_REPO" \
+  --protocol-sha 580f54ba41476e74de2d34217f88b1f6f5531531 \
+  --confirmation-protocol-sha 3c17a3ee5fa9adcba4f87346fbffb43ee6b98e55
+python research/goal-A6/audit_receipts.py "$A6_CORE_REPO"
+```
+
+The evidence generator writes into the central A6 receipt and ledger paths. It requires the archived seed-7 replay receipt already present in that checkout. The RAW replay compares all captured row decisions and development selection, and the independent audit reconstructs margins, order agreement, collateral and ECE from the JSON logits.
