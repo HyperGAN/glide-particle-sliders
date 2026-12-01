@@ -97,6 +97,16 @@ def freeze(runs):
                                *(["batch16", "tuned"] if primary == "batch16-tuned" else [])]))
     panels["concision"]["confirm"] = cells
     panels["uncertainty"]["confirm"] = list(dict.fromkeys(cells + ([panels["uncertainty"]["winner"]] if panels["uncertainty"]["winner"] else [])))
+    for concept in CONCEPTS:
+        panel = panels[concept]
+        panel["descriptive"] = None
+        if panel["winner"] is None:
+            # A6 registered this fallback before opening held-out outputs.
+            # It supplies a paired comparison for a failed development search.
+            # The development rejection is binding regardless of test scores.
+            candidate = max(("batch16", "tuned"), key=lambda slug: panel["single"][slug]["gain"])
+            panel["descriptive"] = candidate
+            panel["confirm"] = list(dict.fromkeys([*panel["confirm"], candidate]))
     alphas = {}
     for concept in CONCEPTS:
         alphas[concept] = {s: [r["alpha"] for r in score_rows(runs, concept, s, "dev")]
