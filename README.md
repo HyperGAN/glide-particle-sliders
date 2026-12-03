@@ -2,7 +2,11 @@
 
 **Calculated memory:** Native CPU encoder/cache preparation: **8 GiB host / 0 GiB GPU** at batch 2/512 tokens. Cached-head training: **4 GiB host**, with encoder unloaded. [Full memory ledger and limits](MEMORY.md). These are planning estimates, not measured peaks.
 
-Native text-decision readout particles for [`fastino/GLiDE-0.4B`](https://huggingface.co/fastino/GLiDE-0.4B), using shared `particle-sliders-core` 0.15.2 and official ParticleGAN 0.11.1. Built with Fastino GLiDE.
+Native text-decision readout particles for [`fastino/GLiDE-0.4B`](https://huggingface.co/fastino/GLiDE-0.4B), using shared `particle-sliders-core` 0.16.0 and official ParticleGAN 0.16.0. Fresh training uses the stock Unified v17 formulation and RAW weights with `ema_decay=None`. Built with Fastino GLiDE.
+
+Saved ParticleGAN 0.11.1 runs use their original dependency pins. The previous
+main preserves that readout runtime and the scoped API.
+[GLiDE 0.1.0 source](https://github.com/HyperGAN/glide-particle-sliders/tree/4fcbfde79c7a0f0a0063175faa30b557272eff91).
 
 **Current intended-effect decision:** four existing full recipes **arm04/05/06/07 tie**, all **G0.001/batch8/RAW512/horizon512/seed7**, with D/bank combinations retained separately. Each has mean binary concise-choice ON−OFF **1** over the original16 main ordered DEV rows. No unique D/bank recipe or default is selected. See [current rates and method](LEARNING-RATES.md), [all13 first-count results and exact options](docs/finished-output-learning-rates.md), and [portable metadata](https://github.com/HyperGAN/glide-particle-sliders/blob/3719eace8e84acced3c37eed8a438ba79bf3bfce/docs/finished-output-rate.json).
 
@@ -49,7 +53,9 @@ unmeasured for this scorer. [Shared steering methods](https://github.com/HyperGA
 
 ## Install and run a fresh cohort
 
-Tested: Python3.12.15, Torch2.9.1+cu128 running on CPU, Transformers5.3.0, Tokenizers0.22.2, HNDL0.10.0. This differs from Fastino's published Torch2.14/Transformers5.17/BF16 GPU environment; results qualify this explicit CPU FP32 cohort only.
+The installed software fixtures use Python 3.12, Torch 2.13.0+cpu,
+Transformers 5.3.0, Tokenizers 0.22.2 and HNDL 0.10.0. Pretrained
+encoder and finished-output qualification for Unified v17 is pending.
 
 Use an editable install for the receipt-producing CLI. It reads the checkout's
 package metadata and native lock. The shared core is an immutable Git dependency
@@ -62,7 +68,7 @@ winner. Existing experiments and their inputs are archived with their old pins.
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install 'torch==2.13.0+cpu' --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -e '.[test]'
 python3 scripts/download_model.py
 CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
@@ -79,7 +85,7 @@ CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
 .venv/bin/python -m pytest -q
 ```
 
-Model revision: `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. Core Git pin: `ec1161f5d74481be3540cb0dfa63d0e8f8b54e90`; runtime validates immutable Git origin and the shared native-source checks. Downloading is an explicit separate preparation step; training and live checks load local files only.
+The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The runtime validates immutable core commit `317e0c1c1a234db5d440ab3fad97f50b62e0a04b` and the shared native-source checks. Downloading is a separate preparation step. Training and live checks load local files.
 
 In that historical workflow, output directories were immutable. Each candidate wrote per-update logs, checkpoints at32/64/128 and a RAW inference artifact. The original128-update search selected minimum RAW FP64 equal-example relative SSE, then evaluated test results; its32→33 proof deliberately compared one next update. Those completed results and code remain unchanged, including the historical finish-every-finite-arm policy. They are not future search/proof/confirmation requirements. Current selection uses only equal-case main concise-choice ON−OFF, retains the four full ties, and reuses completed work without replaying updates.
 
@@ -100,10 +106,9 @@ The independent integration source is [MIT licensed](LICENSE); [the top-level NO
 
 ## Scoped initialization for cached rows
 
-See [SCOPED-INITIALIZATION.md](SCOPED-INITIALIZATION.md) for the separate cached fresh/FULL/RAW library API,
-its original runtime and owning-distribution prerequisites, and the retained
-software qualification scope. Existing defaults, checkpoints and LR results
-keep their original routes.
+The separate cached initialization API is pinned to GLiDE 0.1.0 in its
+original runtime. See its owning-distribution prerequisites and software
+qualification. [Archived scoped API](https://github.com/HyperGAN/glide-particle-sliders/blob/4fcbfde79c7a0f0a0063175faa30b557272eff91/SCOPED-INITIALIZATION.md)
 
 Earlier campaign receipts, including the full machine-readable run reports remain available in the [archived source](https://github.com/HyperGAN/glide-particle-sliders/tree/3719eace8e84acced3c37eed8a438ba79bf3bfce).
 
