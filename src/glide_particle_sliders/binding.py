@@ -6,6 +6,7 @@ projection of encoder coordinates. Caching the frozen encoder is exact for this
 readout-only arm. This module never loads an encoder or downloads model weights.
 """
 from contextlib import contextmanager
+from functools import partial
 from copy import deepcopy
 from dataclasses import dataclass
 import hashlib
@@ -133,9 +134,17 @@ def readout_from_packet(packet, *, device="cpu"):
     return model.eval().requires_grad_(False)
 
 
+class PairedReadoutNetwork(nn.Module):
+    def __init__(self, slider):
+        super().__init__()
+        self.particles = slider.particles
+        self.readout = slider.adapter
+        self.scaled = slider.scaled
+
+
 class ReadoutSlider:
     """Own one shared routed bank and a reversible hook on the native readout."""
-    def __init__(self, readout, *, model_identity, seed=7):
+    def __init__(self, readout, *, model_identity, seed=7, paired=False):
         if (not isinstance(readout, nn.Linear) or readout.in_features != HIDDEN
                 or readout.out_features != OUTPUTS or readout.bias is not None
                 or readout.weight.dtype != torch.float32 or readout.weight.device.type != "cpu"):
@@ -150,19 +159,28 @@ class ReadoutSlider:
         self._mode = readout.training
         self._requires_grad = readout.weight.requires_grad
         self.closed = False
-        builder, identity = _runtime()
+        self.paired = paired
         devices = [readout.weight.device.index or 0] if readout.weight.is_cuda else []
         with torch.random.fork_rng(devices=devices):
             torch.random.default_generator.manual_seed(seed)
             if devices:
                 torch.cuda.default_generators[devices[0]].manual_seed(seed)
-            self.particles = nn.Parameter(torch.randn(128, 4, device=readout.weight.device))
-            self.adapter = HNDLParticleProjection("readout", readout, self.particles, 8, 8,
-                                                 builder=builder, identity=identity, attach=False)
-            self.adapter.to(device=readout.weight.device, dtype=torch.float32)
-        self.network = AdapterParameters(
-            [("particles", self.particles)] + [("readout." + name, p) for name, p in self.adapter.named_parameters()],
-            self.scaled)
+            if paired:
+                from particle_sliders.anima_v2 import Cycle28Projection, shared_particles
+                self.particles = shared_particles(device=readout.weight.device)
+                self.adapter = Cycle28Projection("readout", readout, self.particles, attach=False)
+            else:
+                builder, identity = _runtime()
+                self.particles = nn.Parameter(torch.randn(128, 4, device=readout.weight.device))
+                self.adapter = HNDLParticleProjection("readout", readout, self.particles, 8, 8,
+                                                     builder=builder, identity=identity, attach=False)
+                self.adapter.to(device=readout.weight.device, dtype=torch.float32)
+        if paired:
+            self.network = PairedReadoutNetwork(self)
+        else:
+            self.network = AdapterParameters(
+                [("particles", self.particles)] + [("readout." + name, p) for name, p in self.adapter.named_parameters()],
+                self.scaled)
         readout.eval().requires_grad_(False)
         readout.forward = self.adapter.forward
 
@@ -226,7 +244,11 @@ class NativeReadoutResponse:
         return self.slider.response(prepared.row.hidden, strength=prepared.row.scale)
 
     def metadata(self):
-        return dict(protocol=PROTOCOL, model_identity=self.model_identity,
+        details = {}
+        if self.slider.paired:
+            from particle_sliders.anima_v2 import geometry
+            details["geometry"] = geometry()
+        return dict(**details, protocol=PROTOCOL, model_identity=self.model_identity,
                     response_domain="continuous_vector", response_shape=[1, ACTIVE],
                     native_coordinates="first two active native choice logits",
                     adapter_target="native bias-free readout1024x255", frozen_encoder=True,
@@ -256,15 +278,16 @@ class ReadoutCritic(nn.Module):
         return self.graph(response=response, condition=condition).squeeze(-1)
 
 
-def capabilities(options=None):
+def capabilities(options=None, *, paired=False):
+    version, profile = ("0.16.2", "release-0.16.2") if paired else (PG_VERSION, PG_SOURCE_PROFILE)
     return ResponseCapabilities("routed_particle_gan", "text_classification", "native_active_choice_logits",
-        "continuous_vector", (1, ACTIVE), PG_VERSION, PG_SOURCE_PROFILE,
+        "continuous_vector", (1, ACTIVE), version, profile,
         penalty_input_domain="continuous", strength_min=None, strength_max=None,
         base_precisions=("float32",),
         qualification="Readout-only native two-choice logit experiment; semantic preference quality requires held-out measurement")
 
 
-def validate(options):
+def validate(options, *, paired=False):
     allowed = {"cache_file", "split", "steps", "batch", "seed", "lr", "d_lr_mult", "prior_lr_mult",
                "ema_decay", "pg_version", "pg_source_profile", "penalty_input_domain", "base_precision", "device"}
     if set(options) - allowed:
@@ -275,8 +298,9 @@ def validate(options):
         raise ValueError("native readout cohort uses float32")
     if options.get("device", "cpu") != "cpu":
         raise ValueError("GLiDE readout cohort is CPU-only; GPU requires separate scheduler admission")
-    if engine_options(options) != dict(pg_source_profile=PG_SOURCE_PROFILE, penalty_input_domain="continuous"):
-        raise ValueError("GLiDE requires its explicit continuous ParticleGAN 0.16.0 profile")
+    profile = "release-0.16.2" if paired else PG_SOURCE_PROFILE
+    if engine_options(options) != dict(pg_source_profile=profile, penalty_input_domain="continuous"):
+        raise ValueError("GLiDE requires the corresponding continuous ParticleGAN source profile")
     for key in ("lr", "d_lr_mult", "prior_lr_mult"):
         value = options.get(key)
         if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
@@ -288,12 +312,13 @@ def validate(options):
     packet = load_readout_file(options.get("cache_file"), cache=True)
     if packet["splits"].count(split) < 2:
         raise ValueError("training split needs at least two rows")
-    _runtime()
+    if not paired:
+        _runtime()
 
 
-def _native(packet, options):
+def _native(packet, options, *, paired=False):
     model = readout_from_packet(packet, device=options.get("device", "cpu"))
-    return NativeReadoutResponse(ReadoutSlider(model, model_identity=packet["model_identity"], seed=options.get("seed", 7)))
+    return NativeReadoutResponse(ReadoutSlider(model, model_identity=packet["model_identity"], seed=options.get("seed", 7), paired=paired))
 
 
 def _close_preserving(native, primary):
@@ -305,9 +330,9 @@ def _close_preserving(native, primary):
         primary.cleanup_errors = (cleanup_error,)
 
 
-def prepare(options):
+def prepare(options, *, paired=False):
     packet = load_readout_file(options["cache_file"], cache=True)
-    native = _native(packet, options)
+    native = _native(packet, options, paired=paired)
     try:
         device = native.model.weight.device
         banks = {}
@@ -318,18 +343,29 @@ def prepare(options):
                 packet["neutral_logits"][index:index+1].to(device)))
         split = options.get("split", "train")
         rows = banks[split]
-        conditions = torch.cat([p.row.hidden for p in rows]).detach().clone()
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(options.get("seed", 7) + 1)
-            critic = ReadoutCritic().to(device)
+            if paired:
+                from particle_sliders.anima_v2 import PairedFormCritic, pair_condition, initialize_fresh
+                from particle_sliders.anima_v2_game import AnimaV2Game
+                critic = PairedFormCritic(ACTIVE).to(device)
+                conditions = pair_condition(torch.cat([r.target for r in rows]), torch.cat([r.neutral for r in rows]))
+                initialize_fresh(native.network, critic, particles=native.particles, seed=options.get("seed", 7),
+                                 cohort_id=PAIRED_COHORT, source_identity=native.model_identity)
+                engine = AnimaV2Game
+            else:
+                critic = ReadoutCritic().to(device)
+                conditions = torch.cat([p.row.hidden for p in rows]).detach().clone()
+                engine = ConditionalParticleGAN
         rates = {key: options[key] for key in ("lr", "d_lr_mult", "prior_lr_mult") if options.get(key) is not None}
-        game = ConditionalParticleGAN(native, rows, critic, conditions=conditions, particles=native.particles,
+        game = engine(native, rows, critic, conditions=conditions, particles=native.particles,
             response_domain="continuous_vector", batch_size=options.get("batch", 2),
             total_steps=options.get("steps", 4), seed=options.get("seed", 7), recipe_overrides=rates,
             **engine_options(options))
         evaluation = {name: EvaluationRows(values, dict(schema=CACHE_SCHEMA, cache_sha256=_sha(options["cache_file"]), split=name))
                       for name, values in banks.items() if name != split}
-        specification = INFERENCE.specification(native, model_identity=native.model_identity,
+        backend = PAIRED_INFERENCE if paired else INFERENCE
+        specification = backend.specification(native, model_identity=native.model_identity,
             protocol=PROTOCOL, configuration=dict(seed=options.get("seed", 7)))
         return Binding(game, native.close, inference=specification, evaluation_rows=evaluation)
     except BaseException as primary:
@@ -337,7 +373,7 @@ def prepare(options):
         raise
 
 
-def validate_inference(options, specification):
+def validate_inference(options, specification, *, paired=False):
     if set(options) - {"readout_file", "device"} or "readout_file" not in options:
         raise ValueError("inference requires only the local readout_file and optional device")
     if set(specification.configuration) != {"seed"}:
@@ -347,12 +383,13 @@ def validate_inference(options, specification):
     packet = load_readout_file(options["readout_file"])
     if _readout_identity(packet["model_identity"], packet["readout_weight"]) != specification.identity["model"]:
         raise ValueError("native readout model/source identity differs")
-    _runtime()
+    if not paired:
+        _runtime()
 
 
-def prepare_inference(options, specification):
+def prepare_inference(options, specification, *, paired=False):
     packet = load_readout_file(options["readout_file"])
-    native = _native(packet, dict(options, **specification.configuration))
+    native = _native(packet, dict(options, **specification.configuration), paired=paired)
     try:
         identity = native_identity(native, model_identity=native.model_identity, protocol=PROTOCOL)
         def response(*, hidden, strength=1., seed=0):
@@ -375,3 +412,30 @@ def config(**options):
     options.setdefault("pg_source_profile", PG_SOURCE_PROFILE)
     options.setdefault("penalty_input_domain", "continuous")
     return SessionConfig(NAME, COHORT, **options)
+
+
+PAIRED_NAME = "glide-readout-anima-v2"
+PAIRED_COHORT = "glide-04b-readout-anima-v2-raw"
+
+
+def paired_config(**options):
+    """Fresh product training on the native two-choice readout."""
+    options.setdefault("ema_decay", None)
+    options.setdefault("base_precision", "float32")
+    options.setdefault("pg_source_profile", "release-0.16.2")
+    options.setdefault("penalty_input_domain", "continuous")
+    return SessionConfig(PAIRED_NAME, PAIRED_COHORT, **options)
+
+
+def prepare_paired(options):
+    return prepare(options, paired=True)
+
+
+def prepare_paired_inference(options, specification):
+    return prepare_inference(options, specification, paired=True)
+
+
+PAIRED_BACKEND = ResponseBackend(PAIRED_NAME, capabilities(paired=True),
+                                 prepare_paired, partial(validate, paired=True))
+PAIRED_INFERENCE = InferenceBackend(PAIRED_NAME, capabilities(paired=True),
+                                   prepare_paired_inference, partial(validate_inference, paired=True))

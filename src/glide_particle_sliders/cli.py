@@ -13,8 +13,8 @@ import resource
 
 import torch
 
-from . import CORE_COMMIT, MODEL_REVISION
-from .binding import config, load_readout_file, ReadoutSlider
+from . import MODEL_REVISION
+from .binding import PAIRED_NAME, paired_config as config, load_readout_file, ReadoutSlider
 from .evaluation import diagnostics, position_bias
 from .native import prepare_cache, load_glide, encode_requests, public_probability_error, sha256
 
@@ -36,7 +36,8 @@ def source_receipt():
         dist = distribution(name)
         packages[name] = dict(version=dist.version, direct_url=json.loads(dist.read_text("direct_url.json") or "{}"))
     return dict(product_sources={str(p.relative_to(root)): sha256(p) for p in paths}, packages=packages,
-                core_commit=CORE_COMMIT, model_revision=MODEL_REVISION)
+                core_commit=packages["particle-sliders-core"]["direct_url"].get("vcs_info", {}).get("commit_id"),
+                model_revision=MODEL_REVISION)
 
 
 def split_values(cache, split, values):
@@ -257,7 +258,8 @@ def live_check(model_dir, lock_file, dataset_file, cache_file, experiment_dir, *
         raise ValueError("live model identity differs from the training model")
     requests = [selection[i]["neutral"] for i in indices]
     hidden, direct_logits, _ = encode_requests(model, requests, batch_size=2)
-    slider = ReadoutSlider(model.network.readout, model_identity=identity)
+    paired = result["winner"]["config"]["backend"] == PAIRED_NAME
+    slider = ReadoutSlider(model.network.readout, model_identity=identity, paired=paired)
     try:
         native = NativeReadoutResponse(slider)
         actual_identity = native_identity(native, model_identity=slider.model_identity, protocol=PROTOCOL)
