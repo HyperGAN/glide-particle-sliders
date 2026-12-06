@@ -2,13 +2,13 @@
 
 **Calculated memory:** Native CPU encoder/cache preparation: **8 GiB host / 0 GiB GPU** at batch 2/512 tokens. Cached-head training: **4 GiB host**, with encoder unloaded. [Full memory ledger and limits](MEMORY.md). These are planning estimates, not measured peaks.
 
-Native text-decision readout particles for [`fastino/GLiDE-0.4B`](https://huggingface.co/fastino/GLiDE-0.4B), using shared `particle-sliders-core` 0.16.0 and official ParticleGAN 0.16.0. Fresh training uses the stock Unified v17 formulation and RAW weights with `ema_decay=None`. Built with Fastino GLiDE.
+Native text-decision readout particles for [`fastino/GLiDE-0.4B`](https://huggingface.co/fastino/GLiDE-0.4B), using ParticleGAN 0.16.2. Fresh `glide-particle-sliders experiment` runs use the Anima V2 generator on the frozen decision readout. A shared width-128, spectrally normalized paired critic scores the two output logits against each row’s own teacher and neutral with common noise σ = 0.15. The generator has rank 16, alpha 8, branch width 96 and one 256 × 4 cloud. The cached encoder stays frozen. Each row supplies one position to the critic. RAW output is evaluated with `ema_decay=None`. Built with Fastino GLiDE.
 
-Saved ParticleGAN 0.11.1 runs use their original dependency pins. The previous
+For the 0.16.0 HNDL readout, normalized and scoped RAW/FULL cohorts, use their [original product and dependency pins](https://github.com/HyperGAN/glide-particle-sliders/tree/1682f45). Saved ParticleGAN 0.11.1 runs use their original dependency pins. The previous
 main preserves that readout runtime and the scoped API.
 [GLiDE 0.1.0 source](https://github.com/HyperGAN/glide-particle-sliders/tree/4fcbfde79c7a0f0a0063175faa30b557272eff91).
 
-**Current intended-effect decision:** four existing full recipes **arm04/05/06/07 tie**, all **G0.001/batch8/RAW512/horizon512/seed7**, with D/bank combinations retained separately. Each has mean binary concise-choice ON−OFF **1** over the original16 main ordered DEV rows. No unique D/bank recipe or default is selected. See [current rates and method](LEARNING-RATES.md), [all13 first-count results and exact options](docs/finished-output-learning-rates.md), and [portable metadata](https://github.com/HyperGAN/glide-particle-sliders/blob/3719eace8e84acced3c37eed8a438ba79bf3bfce/docs/finished-output-rate.json).
+**Historical HNDL intended-effect result:** four existing full recipes **arm04/05/06/07 tie**, all **G0.001/batch8/RAW512/horizon512/seed7**, with D/bank combinations retained separately. Each has mean binary concise-choice ON−OFF **1** over the original16 main ordered DEV rows. No unique D/bank recipe or default is selected. See [current rates and method](LEARNING-RATES.md), [all13 first-count results and exact options](docs/finished-output-learning-rates.md), and [portable metadata](https://github.com/HyperGAN/glide-particle-sliders/blob/3719eace8e84acced3c37eed8a438ba79bf3bfce/docs/finished-output-rate.json).
 
 The historical SSE-selected batch32 run and fresh104 results remain [separate diagnostic evidence](docs/HYPERPARAMETERS.md): relative SSE1.113→0.327 versus OFF1.000, second seed0.475, with original control/choice measurements unchanged. They do not select the current four-way tie or confirm all four recipes. Reuse completed searches, RAWs, outputs and first counts; no new confirmation is required. [Throughput](docs/THROUGHPUT.md) and the [initial negative experiment](docs/EXPERIMENT.md) retain their original scopes.
 
@@ -26,7 +26,7 @@ training, inference or rating was required for this status update.
 
 GLiDE is a bidirectional Ettin/ModernBERT encoder with 28 layers, width 1024 and a native bias-free `Linear(1024,255)` decision readout. It has no image encoder and does not generate text. Its 255 outputs are option positions, not semantic classes.
 
-This product freezes the complete pretrained model and attaches the vendored rank 8 / alpha 8 HNDL particle projection to its existing readout. A single real `128×4` trainable particle bank participates in the conditional PG game. The shared router conditions its readout changes on the native pooled representation. Only the first two active choice logits receive supervision; other adapter output rows remain exactly zero. This product is scoped to **two-choice text decisions**.
+The earlier readout cohort freezes the complete pretrained model and attaches the vendored rank 8 / alpha 8 HNDL particle projection to its existing readout. A single real `128×4` trainable particle bank participates in the conditional PG game. The shared router conditions its readout changes on the native pooled representation. Only the first two active choice logits receive supervision; other adapter output rows remain exactly zero. This product is scoped to **two-choice text decisions**.
 
 The normalized v3 backend applies TRAIN-only centering/global RMS to the adapter branch alone and uses a response-only HNDL residual critic. The fixed statistics serialize as network buffers; the pretrained readout still receives unchanged native inputs. The historical SSE-selected recipe was G=.001,D=.018,bank=.03,batch32,horizon512, no weight EMA; it is not the current intended-effect recommendation. The four tied batch8 recipes and exact multiplier literals are recorded above. Original source-bound cohorts remain separate.
 
@@ -82,10 +82,10 @@ CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
   .venv/bin/glide-particle-sliders live-check \
   --model-dir artifacts/native-model --cache artifacts/cache.pt \
   --experiment artifacts/engine-run-1
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q -m 'not legacy_pg'
 ```
 
-The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The runtime validates immutable core commit `317e0c1c1a234db5d440ab3fad97f50b62e0a04b` and the shared native-source checks. Downloading is a separate preparation step. Training and live checks load local files.
+The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The paired default installs shared core `8b5bdc5fa12877ebf9cf4a87b2dbb8f7c60c4c03`. Archived HNDL runs validate their original core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b` and native source hashes. Downloading is a separate preparation step. Training and live checks load local files.
 
 In that historical workflow, output directories were immutable. Each candidate wrote per-update logs, checkpoints at32/64/128 and a RAW inference artifact. The original128-update search selected minimum RAW FP64 equal-example relative SSE, then evaluated test results; its32→33 proof deliberately compared one next update. Those completed results and code remain unchanged, including the historical finish-every-finite-arm policy. They are not future search/proof/confirmation requirements. Current selection uses only equal-case main concise-choice ON−OFF, retains the four full ties, and reuses completed work without replaying updates.
 

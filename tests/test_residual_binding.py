@@ -32,6 +32,9 @@ def inputs(tmp_path):
     return cache_path, model_path, cache
 
 
+pytestmark = pytest.mark.legacy_pg
+
+
 def test_response_only_critic_uses_no_condition_coordinates():
     critic = product.ResidualCritic()
     response = torch.randn(4, 2, requires_grad=True)
