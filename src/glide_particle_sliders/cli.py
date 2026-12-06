@@ -161,8 +161,8 @@ def run_experiment(cache_file, readout_file, output_dir, *, steps=128, rates=(.0
                 slider = run.game.backend.slider
                 candidate["native_mechanics"] = dict(
                     particle_bank_l2_change=float((slider.particles.detach() - initial_bank).double().norm()),
-                    active_up_weight_l2=float(slider.adapter.lora_up.weight[:2].detach().double().norm()),
-                    inactive_up_weight_max=float(slider.adapter.lora_up.weight[2:].detach().abs().max()),
+                    active_up_weight_l2=float(slider.adapter.up.weight[:2].detach().double().norm()),
+                    inactive_up_weight_max=float(slider.adapter.up.weight[2:].detach().abs().max()),
                     frozen_readout_exact=torch.equal(slider.model.weight.detach().cpu(), cache["readout_weight"]),
                     ema_decay=run.ema.decay, ema_shadow_count=0 if run.ema.values is None else len(run.ema.values))
             finally:

@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Native GLiDE decision-readout particles using the shared particle-sliders lifecycle"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@3a7f9c4883c69e6126cc5a023d81ca3f5ffdb2b0#subdirectory=packages/particle-sliders-core",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@8b5bdc5fa12877ebf9cf4a87b2dbb8f7c60c4c03#subdirectory=packages/particle-sliders-core",
   "particlegan==0.16.2",
   "hndl==0.10.0",
   "hypergan @ git+https://github.com/HyperGAN/HyperGAN.git@5f368a3770cf5bdae0448995c9f76e29af8049f7",
@@ -48,3 +48,4 @@ glide_particle_sliders = ["fibo_*.hndl", "fibo_hndl_010_sources.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = ["legacy_pg: requires the archived 0.16.0 ParticleGAN and shared core"]

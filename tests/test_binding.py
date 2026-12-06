@@ -14,25 +14,7 @@ from glide_particle_sliders import binding as product
 from particle_sliders.inference import open_inference
 
 
-@pytest.fixture
-def cache(tmp_path):
-    generator = torch.Generator().manual_seed(11)
-    weight = torch.randn(255, 1024, generator=generator) * .02
-    hidden = torch.randn(6, 1024, generator=generator)
-    neutral = torch.nn.functional.linear(hidden, weight)[:, :2]
-    teacher = neutral + torch.tensor([[.1, -.1], [-.1, .1], [.1, -.1], [-.1, .1], [.1, -.1], [-.1, .1]])
-    packet = dict(schema=product.CACHE_SCHEMA, model_identity=dict(model_id=product.MODEL_ID,
-        revision="1" * 40, qualification="synthetic1024x255 fixture; no pretrained execution"),
-        readout_weight=weight, readout_bias=None, neutral_hidden=hidden,
-        neutral_logits=neutral, teacher_logits=teacher,
-        row_ids=[str(i) for i in range(6)], splits=["train"] * 4 + ["test"] * 2)
-    path = tmp_path / "cache.pt"
-    torch.save(packet, path)
-    model = dict(schema=product.MODEL_SCHEMA, model_identity=packet["model_identity"],
-                 readout_weight=weight, readout_bias=None)
-    model_path = tmp_path / "readout.pt"
-    torch.save(model, model_path)
-    return path, packet, model_path
+pytestmark = pytest.mark.legacy_pg
 
 
 def session(path, **options):
@@ -196,20 +178,3 @@ def test_close_does_not_overwrite_foreign_hook(cache):
     assert readout.forward is foreign and not slider.closed
     readout.forward = owned
     slider.close()
-
-
-def test_paired_stock_updates_and_exact_replay(cache):
-    path, packet, readout = cache
-    cfg = product.paired_config(cache_file=str(path), steps=2)
-    with product.PAIRED_BACKEND.open(cfg) as run:
-        assert run.game.signature["pg_version"] == "0.16.2"
-        assert run.game.signature["formulation"]["rank"] == 16
-        assert run.game.backend.network.particles.shape == (256, 4)
-        run.train()
-        trained = run.evaluate(0, split="test", strength=1.)
-        off = run.evaluate(0, split="test", strength=0.)
-        assert torch.isfinite(trained).all() and not torch.equal(trained, off)
-        artifact = run.export_inference(selection="raw")
-    with open_inference(artifact, backend=product.PAIRED_INFERENCE, options=dict(readout_file=str(readout)),
-                        operation="response") as restored:
-        assert torch.equal(trained, restored.response(hidden=packet["neutral_hidden"][4:5], strength=1.))

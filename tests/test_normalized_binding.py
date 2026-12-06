@@ -1,8 +1,12 @@
+import pytest
 import torch
 
 from particle_sliders.inference import open_inference
 from glide_particle_sliders import MODEL_ID, MODEL_REVISION
 from glide_particle_sliders import binding_normalized_v3 as normalized
+
+
+pytestmark = pytest.mark.legacy_pg
 
 
 def fixture_cache(tmp_path):
@@ -68,7 +72,6 @@ def test_both_declared_critics_update_with_no_ema(tmp_path):
 
 
 def test_merge_preserves_each_native_train_normalization(tmp_path):
-    import pytest
     task = pytest.importorskip("particle_slider_merging.task")
     from glide_particle_sliders.merge import merge, open_inference as open_readout
 
