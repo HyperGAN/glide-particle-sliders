@@ -4,6 +4,8 @@
 
 Native text-decision readout particles for [`fastino/GLiDE-0.4B`](https://huggingface.co/fastino/GLiDE-0.4B), using ParticleGAN 0.16.2. Fresh `glide-particle-sliders experiment` runs use the Anima V2 generator on the frozen decision readout. A shared width-128, spectrally normalized paired critic scores the two output logits against each row’s own teacher and neutral with common noise σ = 0.15. The generator has rank 16, alpha 8, branch width 96 and one 256 × 4 cloud. The cached encoder stays frozen. Each row supplies one position to the critic. RAW output is evaluated with `ema_decay=None`. Built with Fastino GLiDE.
 
+A pretrained 0.4B run measured **zero concise-choice transitions** on the held-out set. After 128 paired updates at G LR 0.00075, the same 3 of 32 main choices were concise at strengths 0, 0.25, 0.5, 0.75 and 1. All four controls stayed correct. The frozen positive-prompt teacher itself chose concise on 1 of 32 main rows. This run adapted GLiDE’s single decision readout and shows no intended-effect gain for that configuration. The frozen encoder, FULL next update, standalone RAW and public API replay checks passed. [Configuration, transition probabilities and held-out counts](docs/paired-native-effect-20261206.json).
+
 For the 0.16.0 HNDL readout, normalized and scoped RAW/FULL cohorts, use their [original product and dependency pins](https://github.com/HyperGAN/glide-particle-sliders/tree/1682f45). Saved ParticleGAN 0.11.1 runs use their original dependency pins. The previous
 main preserves that readout runtime and the scoped API.
 [GLiDE 0.1.0 source](https://github.com/HyperGAN/glide-particle-sliders/tree/4fcbfde79c7a0f0a0063175faa30b557272eff91).

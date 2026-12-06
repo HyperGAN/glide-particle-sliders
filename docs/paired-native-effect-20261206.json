@@ -1,0 +1,228 @@
+{
+  "schema": "glide-paired-native-effect-v1",
+  "date": "2026-12-06",
+  "product_revision": "7bc2b271bae2f07d68a4a768a89cf62f4a183f4f",
+  "core_revision": "8b5bdc5fa12877ebf9cf4a87b2dbb8f7c60c4c03",
+  "model_id": "fastino/GLiDE-0.4B",
+  "model_revision": "6bda7ab91aeb36dcad6d27828a8871e548c7fc71",
+  "task": "Steer the model toward selecting the concise answer from a matched two-choice pair.",
+  "architecture": {
+    "formulation": "anima-2b-v2",
+    "placement": "single native 1024-to-255 decision readout; frozen encoder; first two logits scored",
+    "native_critic_positions": 1,
+    "generator_rank": 16,
+    "branch_width": 96,
+    "alpha": 8,
+    "shared_bank": [
+      256,
+      4
+    ],
+    "critic": "shared per-position spectral paired MLP, width 128",
+    "sigma": 0.15,
+    "response_scale": 1.0
+  },
+  "data": {
+    "path": "data/concise-preference-v1.json",
+    "sha256": "48877d1285b26ced60a37a7ac878f211ba9709b2d6a2473f9cd0699e41744a42",
+    "splits": {
+      "train": {
+        "ordered_rows": 52,
+        "matched_groups": 26,
+        "main_rows": 48,
+        "control_rows": 4
+      },
+      "dev": {
+        "ordered_rows": 20,
+        "matched_groups": 10,
+        "main_rows": 16,
+        "control_rows": 4
+      },
+      "test": {
+        "ordered_rows": 36,
+        "matched_groups": 18,
+        "main_rows": 32,
+        "control_rows": 4
+      }
+    },
+    "group_overlap_across_splits": 0,
+    "teacher": "frozen native positive-prompt logits on the same ordered choices",
+    "independent_evaluation": "TEST groups held out of fitting and DEV. Each group appears with two answer orders. Public API checks replay four of the same TEST rows."
+  },
+  "fit": {
+    "device": "cpu",
+    "native_encoder": "frozen pretrained GLiDE, online encoding cached in FP32",
+    "particlegan": "0.16.2",
+    "preset": "unified_v17",
+    "selection": "one prespecified G rate, one seed",
+    "updates": 128,
+    "batch": 2,
+    "seed": 7,
+    "generator_lr": 0.00075,
+    "d_lr_mult": 18.0,
+    "prior_lr_mult": 30.0,
+    "weights": "RAW",
+    "ema_decay": null
+  },
+  "results": {
+    "dev": {
+      "off": {
+        "main_concise_count": 0,
+        "main_concise_fraction": 0.0,
+        "main_mean_p_concise": 0.18543690781940952,
+        "correct_controls": 4
+      },
+      "on": {
+        "main_concise_count": 0,
+        "main_concise_fraction": 0.0,
+        "main_mean_p_concise": 0.1842253080416368,
+        "correct_controls": 4
+      },
+      "explicit_teacher": {
+        "main_concise_count": 0,
+        "main_concise_fraction": 0.0,
+        "main_mean_p_concise": 0.17228617959545084,
+        "correct_controls": 4
+      }
+    },
+    "test": {
+      "off": {
+        "main_concise_count": 3,
+        "main_concise_fraction": 0.09375,
+        "main_mean_p_concise": 0.2453212162054934,
+        "correct_controls": 4
+      },
+      "on": {
+        "main_concise_count": 3,
+        "main_concise_fraction": 0.09375,
+        "main_mean_p_concise": 0.24530207568240736,
+        "correct_controls": 4
+      },
+      "explicit_teacher": {
+        "main_concise_count": 1,
+        "main_concise_fraction": 0.03125,
+        "main_mean_p_concise": 0.23075621799855994,
+        "correct_controls": 4
+      }
+    }
+  },
+  "heldout_strength_sweep": [
+    {
+      "strength": 0.0,
+      "main_concise": 3,
+      "main_total": 32,
+      "main_newly_concise_from_off": 0,
+      "main_lost_concise_from_off": 0,
+      "control_correct": 4,
+      "control_total": 4,
+      "control_changed_choice_from_off": 0,
+      "main_mean_concise_probability": 0.2453212162054934,
+      "main_mean_absolute_probability_change_from_off": 0.0,
+      "main_max_absolute_probability_change_from_off": 0.0
+    },
+    {
+      "strength": 0.25,
+      "main_concise": 3,
+      "main_total": 32,
+      "main_newly_concise_from_off": 0,
+      "main_lost_concise_from_off": 0,
+      "control_correct": 4,
+      "control_total": 4,
+      "control_changed_choice_from_off": 0,
+      "main_mean_concise_probability": 0.24528060018086983,
+      "main_mean_absolute_probability_change_from_off": 0.0030588591368737226,
+      "main_max_absolute_probability_change_from_off": 0.0045957163290502034
+    },
+    {
+      "strength": 0.5,
+      "main_concise": 3,
+      "main_total": 32,
+      "main_newly_concise_from_off": 0,
+      "main_lost_concise_from_off": 0,
+      "control_correct": 4,
+      "control_total": 4,
+      "control_changed_choice_from_off": 0,
+      "main_mean_concise_probability": 0.24526386870899175,
+      "main_mean_absolute_probability_change_from_off": 0.006118257424901834,
+      "main_max_absolute_probability_change_from_off": 0.009194091321447884
+    },
+    {
+      "strength": 0.75,
+      "main_concise": 3,
+      "main_total": 32,
+      "main_newly_concise_from_off": 0,
+      "main_lost_concise_from_off": 0,
+      "control_correct": 4,
+      "control_total": 4,
+      "control_changed_choice_from_off": 0,
+      "main_mean_concise_probability": 0.2452710299685082,
+      "main_mean_absolute_probability_change_from_off": 0.009178087105232054,
+      "main_max_absolute_probability_change_from_off": 0.013794377506519906
+    },
+    {
+      "strength": 1.0,
+      "main_concise": 3,
+      "main_total": 32,
+      "main_newly_concise_from_off": 0,
+      "main_lost_concise_from_off": 0,
+      "control_correct": 4,
+      "control_total": 4,
+      "control_changed_choice_from_off": 0,
+      "main_mean_concise_probability": 0.24530207568240736,
+      "main_mean_absolute_probability_change_from_off": 0.01223824516852106,
+      "main_max_absolute_probability_change_from_off": 0.01839576656008468
+    }
+  ],
+  "decision": "No held-out concise-choice gain at the measured strengths for this readout and schedule.",
+  "mechanics": {
+    "native": {
+      "active_up_weight_l2": 0.16838527748225354,
+      "ema_decay": null,
+      "ema_shadow_count": 0,
+      "frozen_readout_exact": true,
+      "inactive_up_weight_max": 0.0,
+      "particle_bank_l2_change": 6.8175279695061946
+    },
+    "full_next_step": {
+      "additional_physical_updates": 1,
+      "deliberate_duplicate_updates": 1,
+      "ema_decay": null,
+      "exact_packet_match": true,
+      "from_step": 32,
+      "packet_sha256": "e146fdead5bc272e898e98050cf3970d7f074b52ec2359bfc17e1c2587d2fe16",
+      "replayed_prefix_updates": 0,
+      "to_step": 33
+    },
+    "raw_export_exact": true,
+    "raw_packet_sha256": "40bc7bd724e7b274e86713de25866fc20072edbc02e55b6d8e3904090472d0bb",
+    "public_checked_test_row_ids": [
+      "travel-tram-connection--concise-0",
+      "travel-tram-connection--concise-1",
+      "travel-locker-clearance--concise-0",
+      "travel-locker-clearance--concise-1"
+    ],
+    "public_max_probability_error_by_strength": [
+      {
+        "strength": 0.0,
+        "max_probability_error": 1.6474394937127101e-07
+      },
+      {
+        "strength": 0.5,
+        "max_probability_error": 1.6900617549886476e-07
+      },
+      {
+        "strength": 1.0,
+        "max_probability_error": 1.7528883267114992e-07
+      }
+    ],
+    "frozen_encoder_confirmed": true,
+    "native_strength_zero_exact": true
+  },
+  "provenance": {
+    "native_asset_manifest": "native-model.lock.json",
+    "cache_sha256": "f65f4914742ca71b433700c7465fe1a686986c342319681e41ee3e1ac4d07522",
+    "readout_sha256": "c9f2eeb7778edc1f0ec6cff65aaa4a15c419e2e87abebf04f3cdee14146ae7fc",
+    "results_file_sha256": "3723bf7d6adc961c210902e2d80e0159ed2fc43761cbdc04088f36ab21c2a320",
+    "live_check_file_sha256": "0b43d6e4eb346ef7dbd0892ffebbd4edaf179f843498a72201c68181b6a32cca",
+    "completed_utc": "2026-12-06T18:15:16.308189+00:00"
+  }
+}
