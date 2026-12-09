@@ -6,9 +6,11 @@ from pathlib import Path
 
 import torch
 
+from .binding import PAIRED_NAME
+
 MODEL = "glide-llm"
 BACKENDS = ("glide-readout-particles", "glide-residual-critic-particles-v2",
-            "glide-normalized-readout-particles-v3")
+            "glide-normalized-readout-particles-v3", PAIRED_NAME)
 ARCHIVED = "glide-native-normalized-readout-GPU-PG0100-v1"
 
 
@@ -124,7 +126,9 @@ def open_inference(artifact, *, options=None, operation="response", **request):
             raw = torch.load(path, map_location="cpu", weights_only=True)
             if "specification" in raw:
                 session = stack.enter_context(open_native(raw, options=options, operation=operation, **request))
-                owner = session.binding.network._scale_context.__self__
+                network = session.binding.network
+                scale = network.scaled if raw["specification"]["backend"] == PAIRED_NAME else network._scale_context
+                owner = scale.__self__
             else:
                 owner = _archived_owner(raw, readout)
                 stack.callback(owner.close)
