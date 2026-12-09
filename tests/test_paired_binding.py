@@ -9,7 +9,7 @@ def test_paired_stock_updates_and_exact_replay(cache):
     path, packet, readout = cache
     cfg = product.paired_config(cache_file=str(path), steps=2)
     with product.PAIRED_BACKEND.open(cfg) as run:
-        assert run.game.signature["pg_version"] == "0.16.2"
+        assert run.game.signature["pg_version"] == "0.17.0"
         assert run.game.signature["formulation"]["rank"] == 16
         assert run.game.backend.network.particles.shape == (256, 4)
         run.train()

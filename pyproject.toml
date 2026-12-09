@@ -9,7 +9,7 @@ description = "Native GLiDE decision-readout particles using the shared particle
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@8b5bdc5fa12877ebf9cf4a87b2dbb8f7c60c4c03#subdirectory=packages/particle-sliders-core",
-  "particlegan==0.16.2",
+  "particlegan==0.17.0",
   "hndl==0.10.0",
   "hypergan @ git+https://github.com/HyperGAN/HyperGAN.git@5f368a3770cf5bdae0448995c9f76e29af8049f7",
   "transformers==5.3.0", "tokenizers==0.22.2", "safetensors==0.8.0", "pillow>=11",
