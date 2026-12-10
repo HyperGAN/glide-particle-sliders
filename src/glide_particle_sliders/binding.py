@@ -138,13 +138,29 @@ class PairedReadoutNetwork(nn.Module):
     def __init__(self, slider):
         super().__init__()
         self.particles = slider.particles
+        if getattr(slider, "net", None) is not None:
+            # joint2: the one shared mixing net is owned and saved here, beside the bank.
+            self.net = slider.net
         self.readout = slider.adapter
         self.scaled = slider.scaled
 
 
+# Paired readout formulations: fresh fits train joint2; archived anima-2b-v2 (cycle28) RAWs still load.
+JOINT2_PROFILE = "particle-joint2-r16-v1"
+CYCLE28_PROFILE = "anima-2b-v2"
+
+
+def _paired_source(formulation):
+    from particle_sliders import anima_v2, joint2
+    sources = {joint2.PROFILE: joint2, anima_v2.PROFILE: anima_v2}
+    if formulation not in sources:
+        raise ValueError(f"unknown GLiDE paired formulation {formulation!r}")
+    return sources[formulation]
+
+
 class ReadoutSlider:
     """Own one shared routed bank and a reversible hook on the native readout."""
-    def __init__(self, readout, *, model_identity, seed=7, paired=False):
+    def __init__(self, readout, *, model_identity, seed=7, paired=False, formulation=JOINT2_PROFILE):
         if (not isinstance(readout, nn.Linear) or readout.in_features != HIDDEN
                 or readout.out_features != OUTPUTS or readout.bias is not None
                 or readout.weight.dtype != torch.float32 or readout.weight.device.type != "cpu"):
@@ -160,15 +176,22 @@ class ReadoutSlider:
         self._requires_grad = readout.weight.requires_grad
         self.closed = False
         self.paired = paired
+        self.formulation = formulation if paired else None
+        self.net = None
         devices = [readout.weight.device.index or 0] if readout.weight.is_cuda else []
         with torch.random.fork_rng(devices=devices):
             torch.random.default_generator.manual_seed(seed)
             if devices:
                 torch.cuda.default_generators[devices[0]].manual_seed(seed)
             if paired:
-                from particle_sliders.anima_v2 import Cycle28Projection, shared_particles
-                self.particles = shared_particles(device=readout.weight.device)
-                self.adapter = Cycle28Projection("readout", readout, self.particles, attach=False)
+                source = _paired_source(formulation)
+                self.particles = source.shared_particles(device=readout.weight.device)
+                if formulation == JOINT2_PROFILE:
+                    self.net = source.shared_net(device=readout.weight.device)
+                    self.adapter = source.SharedNetProjection("readout", readout, self.particles, self.net,
+                                                              attach=False)
+                else:
+                    self.adapter = source.Cycle28Projection("readout", readout, self.particles, attach=False)
             else:
                 builder, identity = _runtime()
                 self.particles = nn.Parameter(torch.randn(128, 4, device=readout.weight.device))
@@ -246,8 +269,7 @@ class NativeReadoutResponse:
     def metadata(self):
         details = {}
         if self.slider.paired:
-            from particle_sliders.anima_v2 import geometry
-            details["geometry"] = geometry()
+            details["geometry"] = _paired_source(self.slider.formulation).geometry()
         return dict(**details, protocol=PROTOCOL, model_identity=self.model_identity,
                     response_domain="continuous_vector", response_shape=[1, ACTIVE],
                     native_coordinates="first two active native choice logits",
@@ -316,9 +338,10 @@ def validate(options, *, paired=False):
         _runtime()
 
 
-def _native(packet, options, *, paired=False):
+def _native(packet, options, *, paired=False, formulation=JOINT2_PROFILE):
     model = readout_from_packet(packet, device=options.get("device", "cpu"))
-    return NativeReadoutResponse(ReadoutSlider(model, model_identity=packet["model_identity"], seed=options.get("seed", 7), paired=paired))
+    return NativeReadoutResponse(ReadoutSlider(model, model_identity=packet["model_identity"], seed=options.get("seed", 7),
+                                               paired=paired, formulation=formulation))
 
 
 def _close_preserving(native, primary):
@@ -330,9 +353,9 @@ def _close_preserving(native, primary):
         primary.cleanup_errors = (cleanup_error,)
 
 
-def prepare(options, *, paired=False):
+def prepare(options, *, paired=False, formulation=JOINT2_PROFILE):
     packet = load_readout_file(options["cache_file"], cache=True)
-    native = _native(packet, options, paired=paired)
+    native = _native(packet, options, paired=paired, formulation=formulation)
     try:
         device = native.model.weight.device
         banks = {}
@@ -345,7 +368,15 @@ def prepare(options, *, paired=False):
         rows = banks[split]
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(options.get("seed", 7) + 1)
-            if paired:
+            if paired and formulation == JOINT2_PROFILE:
+                from particle_sliders.joint2 import JointComparatorCritic, pair_condition, initialize_fresh
+                from particle_sliders.joint2_game import Joint2Game
+                critic = JointComparatorCritic(ACTIVE).to(device)
+                conditions = pair_condition(torch.cat([r.target for r in rows]), torch.cat([r.neutral for r in rows]))
+                initialize_fresh(native.network, critic, particles=native.particles, seed=options.get("seed", 7),
+                                 cohort_id=JOINT2_COHORT, source_identity=native.model_identity)
+                engine = Joint2Game
+            elif paired:
                 from particle_sliders.anima_v2 import PairedFormCritic, pair_condition, initialize_fresh
                 from particle_sliders.anima_v2_game import AnimaV2Game
                 critic = PairedFormCritic(ACTIVE).to(device)
@@ -364,7 +395,7 @@ def prepare(options, *, paired=False):
             **engine_options(options))
         evaluation = {name: EvaluationRows(values, dict(schema=CACHE_SCHEMA, cache_sha256=_sha(options["cache_file"]), split=name))
                       for name, values in banks.items() if name != split}
-        backend = PAIRED_INFERENCE if paired else INFERENCE
+        backend = (JOINT2_INFERENCE if formulation == JOINT2_PROFILE else PAIRED_INFERENCE) if paired else INFERENCE
         specification = backend.specification(native, model_identity=native.model_identity,
             protocol=PROTOCOL, configuration=dict(seed=options.get("seed", 7)))
         return Binding(game, native.close, inference=specification, evaluation_rows=evaluation)
@@ -387,9 +418,9 @@ def validate_inference(options, specification, *, paired=False):
         _runtime()
 
 
-def prepare_inference(options, specification, *, paired=False):
+def prepare_inference(options, specification, *, paired=False, formulation=JOINT2_PROFILE):
     packet = load_readout_file(options["readout_file"])
-    native = _native(packet, dict(options, **specification.configuration), paired=paired)
+    native = _native(packet, dict(options, **specification.configuration), paired=paired, formulation=formulation)
     try:
         identity = native_identity(native, model_identity=native.model_identity, protocol=PROTOCOL)
         def response(*, hidden, strength=1., seed=0):
@@ -414,28 +445,54 @@ def config(**options):
     return SessionConfig(NAME, COHORT, **options)
 
 
+# Archived anima-2b-v2 (cycle28) readout backend: its RAWs and FULLs keep loading under this name.
 PAIRED_NAME = "glide-readout-anima-v2"
 PAIRED_COHORT = "glide-04b-readout-anima-v2-raw"
+# Fresh paired readout fits: the joint2 leaderboard winner.
+JOINT2_NAME = "glide-readout-joint2"
+JOINT2_COHORT = "glide-04b-readout-joint2-raw"
+PAIRED_NAMES = {JOINT2_NAME: JOINT2_PROFILE, PAIRED_NAME: CYCLE28_PROFILE}
 
 
-def paired_config(**options):
-    """Fresh product training on the native two-choice readout."""
+def _paired_session(name, cohort, options):
     options.setdefault("ema_decay", None)
     options.setdefault("base_precision", "float32")
     options.setdefault("pg_source_profile", "release-0.17.0")
     options.setdefault("penalty_input_domain", "continuous")
-    return SessionConfig(PAIRED_NAME, PAIRED_COHORT, **options)
+    return SessionConfig(name, cohort, **options)
+
+
+def paired_config(**options):
+    """Fresh product training on the native two-choice readout (joint2)."""
+    return _paired_session(JOINT2_NAME, JOINT2_COHORT, options)
+
+
+def archived_paired_config(**options):
+    """The archived anima-2b-v2 (cycle28) readout cohort, for resuming its FULLs."""
+    return _paired_session(PAIRED_NAME, PAIRED_COHORT, options)
 
 
 def prepare_paired(options):
-    return prepare(options, paired=True)
+    return prepare(options, paired=True, formulation=CYCLE28_PROFILE)
 
 
 def prepare_paired_inference(options, specification):
-    return prepare_inference(options, specification, paired=True)
+    return prepare_inference(options, specification, paired=True, formulation=CYCLE28_PROFILE)
+
+
+def prepare_joint2(options):
+    return prepare(options, paired=True, formulation=JOINT2_PROFILE)
+
+
+def prepare_joint2_inference(options, specification):
+    return prepare_inference(options, specification, paired=True, formulation=JOINT2_PROFILE)
 
 
 PAIRED_BACKEND = ResponseBackend(PAIRED_NAME, capabilities(paired=True),
                                  prepare_paired, partial(validate, paired=True))
 PAIRED_INFERENCE = InferenceBackend(PAIRED_NAME, capabilities(paired=True),
                                    prepare_paired_inference, partial(validate_inference, paired=True))
+JOINT2_BACKEND = ResponseBackend(JOINT2_NAME, capabilities(paired=True),
+                                 prepare_joint2, partial(validate, paired=True))
+JOINT2_INFERENCE = InferenceBackend(JOINT2_NAME, capabilities(paired=True),
+                                   prepare_joint2_inference, partial(validate_inference, paired=True))
