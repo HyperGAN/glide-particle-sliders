@@ -84,10 +84,10 @@ CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
   .venv/bin/glide-particle-sliders live-check \
   --model-dir artifacts/native-model --cache artifacts/cache.pt \
   --experiment artifacts/engine-run-1
-.venv/bin/python -m pytest -q -m 'not legacy_pg'
+.venv/bin/python -m pytest -q
 ```
 
-The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The paired default installs shared core `0f72a7fdb1364dacead7807a03224cee807d760d` (core 0.17.0, joint2) with the `unified_v17` recipe. Archived HNDL runs validate their original core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b` and native source hashes. Downloading is a separate preparation step. Training and live checks load local files.
+The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The paired default installs shared core `0f72a7fdb1364dacead7807a03224cee807d760d` (core 0.17.0, joint2) with the `unified_v17` recipe. The HNDL readout, normalized and residual backends now also run on core 0.17.0; artifacts saved under the original core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b` resume with the original pins. Downloading is a separate preparation step. Training and live checks load local files.
 
 In that historical workflow, output directories were immutable. Each candidate wrote per-update logs, checkpoints at32/64/128 and a RAW inference artifact. The original128-update search selected minimum RAW FP64 equal-example relative SSE, then evaluated test results; its32→33 proof deliberately compared one next update. Those completed results and code remain unchanged, including the historical finish-every-finite-arm policy. They are not future search/proof/confirmation requirements. Current selection uses only equal-case main concise-choice ON−OFF, retains the four full ties, and reuses completed work without replaying updates.
 

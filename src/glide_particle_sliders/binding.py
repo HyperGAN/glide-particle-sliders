@@ -60,11 +60,11 @@ def _readout_identity(identity, weight):
 
 
 def _runtime():
-    if version("particle-sliders-core") != "0.16.0":
-        raise ValueError("GLiDE requires its pinned particle-sliders-core 0.16.0")
+    if version("particle-sliders-core") != "0.17.0":
+        raise ValueError("GLiDE requires its pinned particle-sliders-core 0.17.0")
     if (version("particlegan"), PG_VERSION, PG_SOURCE_PROFILE) != (
-            "0.16.0", "0.16.0", "release-0.16.0"):
-        raise ValueError("GLiDE requires official ParticleGAN 0.16.0")
+            "0.17.0", "0.17.0", "release-0.17.0"):
+        raise ValueError("GLiDE requires official ParticleGAN 0.17.0")
     import json
     provenance = json.loads(distribution("particle-sliders-core").read_text("direct_url.json") or "{}")
     if (provenance.get("url") != "https://github.com/HyperGAN/particle-sliders.git"
