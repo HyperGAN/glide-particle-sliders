@@ -150,14 +150,6 @@ JOINT2_PROFILE = "particle-joint2-r16-v1"
 CYCLE28_PROFILE = "anima-2b-v2"
 
 
-def _paired_source(formulation):
-    from particle_sliders import anima_v2, joint2
-    sources = {joint2.PROFILE: joint2, anima_v2.PROFILE: anima_v2}
-    if formulation not in sources:
-        raise ValueError(f"unknown GLiDE paired formulation {formulation!r}")
-    return sources[formulation]
-
-
 class ReadoutSlider:
     """Own one shared routed bank and a reversible hook on the native readout."""
     def __init__(self, readout, *, model_identity, seed=7, paired=False, formulation=JOINT2_PROFILE):
@@ -184,14 +176,11 @@ class ReadoutSlider:
             if devices:
                 torch.cuda.default_generators[devices[0]].manual_seed(seed)
             if paired:
-                source = _paired_source(formulation)
-                self.particles = source.shared_particles(device=readout.weight.device)
-                if formulation == JOINT2_PROFILE:
-                    self.net = source.shared_net(device=readout.weight.device)
-                    self.adapter = source.SharedNetProjection("readout", readout, self.particles, self.net,
-                                                              attach=False)
-                else:
-                    self.adapter = source.Cycle28Projection("readout", readout, self.particles, attach=False)
+                from particle_sliders.paired_profiles import paired_profile
+                profile = paired_profile(formulation)
+                self.particles, self.net = profile.bank(device=readout.weight.device)
+                nets = () if self.net is None else (self.net,)
+                self.adapter = profile.projection("readout", readout, self.particles, *nets, attach=False)
             else:
                 builder, identity = _runtime()
                 self.particles = nn.Parameter(torch.randn(128, 4, device=readout.weight.device))
@@ -269,7 +258,8 @@ class NativeReadoutResponse:
     def metadata(self):
         details = {}
         if self.slider.paired:
-            details["geometry"] = _paired_source(self.slider.formulation).geometry()
+            from particle_sliders.paired_profiles import paired_profile
+            details["geometry"] = paired_profile(self.slider.formulation).geometry()
         return dict(**details, protocol=PROTOCOL, model_identity=self.model_identity,
                     response_domain="continuous_vector", response_shape=[1, ACTIVE],
                     native_coordinates="first two active native choice logits",
@@ -368,22 +358,16 @@ def prepare(options, *, paired=False, formulation=JOINT2_PROFILE):
         rows = banks[split]
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(options.get("seed", 7) + 1)
-            if paired and formulation == JOINT2_PROFILE:
-                from particle_sliders.joint2 import JointComparatorCritic, pair_condition, initialize_fresh
-                from particle_sliders.joint2_game import Joint2Game
-                critic = JointComparatorCritic(ACTIVE).to(device)
-                conditions = pair_condition(torch.cat([r.target for r in rows]), torch.cat([r.neutral for r in rows]))
-                initialize_fresh(native.network, critic, particles=native.particles, seed=options.get("seed", 7),
-                                 cohort_id=JOINT2_COHORT, source_identity=native.model_identity)
-                engine = Joint2Game
-            elif paired:
-                from particle_sliders.anima_v2 import PairedFormCritic, pair_condition, initialize_fresh
-                from particle_sliders.anima_v2_game import AnimaV2Game
-                critic = PairedFormCritic(ACTIVE).to(device)
-                conditions = pair_condition(torch.cat([r.target for r in rows]), torch.cat([r.neutral for r in rows]))
-                initialize_fresh(native.network, critic, particles=native.particles, seed=options.get("seed", 7),
-                                 cohort_id=PAIRED_COHORT, source_identity=native.model_identity)
-                engine = AnimaV2Game
+            if paired:
+                from particle_sliders.paired_profiles import paired_conditions, paired_profile
+                profile = paired_profile(formulation)
+                critic = profile.critic(ACTIVE).to(device)
+                conditions = paired_conditions(rows)
+                cohort = JOINT2_COHORT if formulation == JOINT2_PROFILE else PAIRED_COHORT
+                profile.module.initialize_fresh(native.network, critic, particles=native.particles,
+                                                seed=options.get("seed", 7), cohort_id=cohort,
+                                                source_identity=native.model_identity)
+                engine = profile.game
             else:
                 critic = ReadoutCritic().to(device)
                 conditions = torch.cat([p.row.hidden for p in rows]).detach().clone()
