@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Native GLiDE decision-readout particles using the shared particle-sliders lifecycle"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@123a1c9f7d37f85d3098b4735a225f8c3a0e6a26#subdirectory=packages/particle-sliders-core",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@81cd83fc80f8518b1f8a2ea3ee9d93ac8005af28#subdirectory=packages/particle-sliders-core",
   "particlegan==0.17.0",
   "hndl==0.10.0",
   "hypergan @ git+https://github.com/HyperGAN/HyperGAN.git@5f368a3770cf5bdae0448995c9f76e29af8049f7",
@@ -23,12 +23,14 @@ test = ["pytest>=8"]
 glide-particle-sliders = "glide_particle_sliders.cli:main"
 
 [project.entry-points."particle_sliders.response_backends"]
+glide-readout-joint2 = "glide_particle_sliders.binding:JOINT2_BACKEND"
 glide-readout-anima-v2 = "glide_particle_sliders.binding:PAIRED_BACKEND"
 glide-readout-particles = "glide_particle_sliders.binding:BACKEND"
 glide-residual-critic-particles-v2 = "glide_particle_sliders.binding_residual_v2:BACKEND"
 glide-normalized-readout-particles-v3 = "glide_particle_sliders.binding_normalized_v3:BACKEND"
 
 [project.entry-points."particle_sliders.inference_backends"]
+glide-readout-joint2 = "glide_particle_sliders.binding:JOINT2_INFERENCE"
 glide-readout-anima-v2 = "glide_particle_sliders.binding:PAIRED_INFERENCE"
 glide-readout-particles = "glide_particle_sliders.binding:INFERENCE"
 glide-residual-critic-particles-v2 = "glide_particle_sliders.binding_residual_v2:INFERENCE"

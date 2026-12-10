@@ -10,8 +10,11 @@ from particle_sliders.response import open_response
 def test_installed_paired_backend_and_raw_load_at_zero_updates(cache):
     path, packet, readout = cache
     config = product.paired_config(cache_file=str(path), steps=2)
+    assert config.backend == product.JOINT2_NAME
     with open_response(config) as run:
         assert run.game.signature["pg_version"] == "0.17.0"
+        assert run.game.signature["formulation"]["formulation"] == "particle-joint2-r16-v1"
+        assert run.game.backend.network.net is run.game.backend.slider.net
         assert run.game.recipe.critic_formulation == "unified_v17"
         assert run.game.recipe.optimizer_family == "unified_v17_equil"
         expected = run.evaluate(0, split="test", strength=1.)
@@ -56,7 +59,7 @@ def test_current_paired_raw_loads_from_the_product_rack(cache):
 def test_paired_stock_updates_and_exact_replay(cache):
     path, packet, readout = cache
     cfg = product.paired_config(cache_file=str(path), steps=2)
-    with product.PAIRED_BACKEND.open(cfg) as run:
+    with product.JOINT2_BACKEND.open(cfg) as run:
         assert run.game.signature["pg_version"] == "0.17.0"
         assert run.game.signature["formulation"]["rank"] == 16
         assert run.game.backend.network.particles.shape == (256, 4)
@@ -65,6 +68,22 @@ def test_paired_stock_updates_and_exact_replay(cache):
         off = run.evaluate(0, split="test", strength=0.)
         assert torch.isfinite(trained).all() and not torch.equal(trained, off)
         artifact = run.export_inference(selection="raw")
-    with open_inference(artifact, backend=product.PAIRED_INFERENCE, options=dict(readout_file=str(readout)),
+    with open_inference(artifact, backend=product.JOINT2_INFERENCE, options=dict(readout_file=str(readout)),
                         operation="response") as restored:
         assert torch.equal(trained, restored.response(hidden=packet["neutral_hidden"][4:5], strength=1.))
+
+
+def test_archived_anima_v2_readout_still_trains_and_raw_loads(cache):
+    path, packet, readout = cache
+    cfg = product.archived_paired_config(cache_file=str(path), steps=2)
+    assert cfg.backend == product.PAIRED_NAME
+    with product.PAIRED_BACKEND.open(cfg) as run:
+        assert run.game.signature["formulation"]["formulation"] == "anima-2b-v2"
+        assert not hasattr(run.game.backend.network, "net")
+        run.train()
+        trained = run.evaluate(0, split="test", strength=1.)
+        source = path.with_name("archived-raw.pt")
+        run.export_inference(source, selection="raw")
+    path.unlink()
+    with merged.open_inference(source, options={"readout_file": str(readout)}) as native:
+        assert torch.equal(trained, native.response(hidden=packet["neutral_hidden"][4:5], strength=1.))
