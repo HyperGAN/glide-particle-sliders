@@ -60,11 +60,11 @@ def _readout_identity(identity, weight):
 
 
 def _runtime():
-    if version("particle-sliders-core") != "0.17.0":
-        raise ValueError("GLiDE requires its pinned particle-sliders-core 0.17.0")
+    if version("particle-sliders-core") != "0.18.0":
+        raise ValueError("GLiDE requires its pinned particle-sliders-core 0.18.0")
     if (version("particlegan"), PG_VERSION, PG_SOURCE_PROFILE) != (
-            "0.17.0", "0.17.0", "release-0.17.0"):
-        raise ValueError("GLiDE requires official ParticleGAN 0.17.0")
+            "0.18.0", "0.18.0", "release-0.18.0"):
+        raise ValueError("GLiDE requires official ParticleGAN 0.18.0")
     import json
     provenance = json.loads(distribution("particle-sliders-core").read_text("direct_url.json") or "{}")
     if (provenance.get("url") != "https://github.com/HyperGAN/particle-sliders.git"
@@ -291,7 +291,7 @@ class ReadoutCritic(nn.Module):
 
 
 def capabilities(options=None, *, paired=False):
-    version, profile = ("0.17.0", "release-0.17.0") if paired else (PG_VERSION, PG_SOURCE_PROFILE)
+    version, profile = ("0.18.0", "release-0.18.0") if paired else (PG_VERSION, PG_SOURCE_PROFILE)
     return ResponseCapabilities("routed_particle_gan", "text_classification", "native_active_choice_logits",
         "continuous_vector", (1, ACTIVE), version, profile,
         penalty_input_domain="continuous", strength_min=None, strength_max=None,
@@ -310,7 +310,7 @@ def validate(options, *, paired=False):
         raise ValueError("native readout cohort uses float32")
     if options.get("device", "cpu") != "cpu":
         raise ValueError("GLiDE readout cohort is CPU-only; GPU requires separate scheduler admission")
-    profile = "release-0.17.0" if paired else PG_SOURCE_PROFILE
+    profile = "release-0.18.0" if paired else PG_SOURCE_PROFILE
     if engine_options(options) != dict(pg_source_profile=profile, penalty_input_domain="continuous"):
         raise ValueError("GLiDE requires the corresponding continuous ParticleGAN source profile")
     for key in ("lr", "d_lr_mult", "prior_lr_mult"):
@@ -441,7 +441,7 @@ PAIRED_NAMES = {JOINT2_NAME: JOINT2_PROFILE, PAIRED_NAME: CYCLE28_PROFILE}
 def _paired_session(name, cohort, options):
     options.setdefault("ema_decay", None)
     options.setdefault("base_precision", "float32")
-    options.setdefault("pg_source_profile", "release-0.17.0")
+    options.setdefault("pg_source_profile", "release-0.18.0")
     options.setdefault("penalty_input_domain", "continuous")
     return SessionConfig(name, cohort, **options)
 

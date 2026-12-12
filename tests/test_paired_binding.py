@@ -12,15 +12,15 @@ def test_installed_paired_backend_and_raw_load_at_zero_updates(cache):
     config = product.paired_config(cache_file=str(path), steps=2)
     assert config.backend == product.JOINT2_NAME
     with open_response(config) as run:
-        assert run.game.signature["pg_version"] == "0.17.0"
+        assert run.game.signature["pg_version"] == "0.18.0"
         assert run.game.signature["formulation"]["formulation"] == "particle-joint2-r16-v1"
         assert run.game.backend.network.net is run.game.backend.slider.net
-        assert run.game.recipe.critic_formulation == "unified_v17"
-        assert run.game.recipe.optimizer_family == "unified_v17_equil"
+        assert run.game.recipe.critic_formulation == "unified_v20"
+        assert run.game.recipe.optimizer_family == "unified_v20_equil"
         expected = run.evaluate(0, split="test", strength=1.)
         artifact = run.export_inference()
         assert artifact["origin"]["completed_steps"] == 0
-        assert artifact["origin"]["pg_version"] == "0.17.0"
+        assert artifact["origin"]["pg_version"] == "0.18.0"
 
     path.unlink()
     with open_inference(artifact, options={"readout_file": str(readout)}, operation="response") as reopened:
@@ -60,7 +60,7 @@ def test_paired_stock_updates_and_exact_replay(cache):
     path, packet, readout = cache
     cfg = product.paired_config(cache_file=str(path), steps=2)
     with product.JOINT2_BACKEND.open(cfg) as run:
-        assert run.game.signature["pg_version"] == "0.17.0"
+        assert run.game.signature["pg_version"] == "0.18.0"
         assert run.game.signature["formulation"]["rank"] == 16
         assert run.game.backend.network.particles.shape == (256, 4)
         run.train()
