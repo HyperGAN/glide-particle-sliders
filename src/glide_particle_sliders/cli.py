@@ -315,6 +315,8 @@ def main():
     p.add_argument("--dataset", default="data/concise-preference-v1.json")
     p.add_argument("--cache", required=True); p.add_argument("--experiment", required=True)
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--all-maxima", action="store_true",
+                   help="Replay every dev maximum at zero and one on the full test split")
     args = parser.parse_args()
     if args.command == "response":
         import torch
@@ -331,6 +333,14 @@ def main():
                                 rates=tuple(args.rates), batch=args.batch, threads=args.threads)
         print(json.dumps(dict(winners=[row["generator_lr"] for row in result["winners"]],
                               test=result.get("winner_test"), actual_updates=result["actual_updates"])), flush=True)
+    elif args.all_maxima:
+        from .paired_replay import replay_maxima
+        report = replay_maxima(args.model_dir, args.lock, args.dataset, args.cache, args.experiment,
+                               threads=args.threads)
+        dest = Path(args.experiment) / "complete-replay.json"
+        write_json(dest, report)
+        print(json.dumps(dict(live_public_api=True, cases=len(report["ids"]),
+                              candidates=len(report["candidates"]), report=str(dest))), flush=True)
     else:
         result = live_check(args.model_dir, args.lock, args.dataset, args.cache, args.experiment, threads=args.threads)
         print(json.dumps(dict(live_public_api=True, example_ids=result["example_ids"])), flush=True)
