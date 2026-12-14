@@ -49,3 +49,32 @@ Source facts (read as text; no model execution):
 - ParticleGAN 0.11.0, `recipes.py:bispf_optimized`, `optim/dualnorm.py`, `optim/direction_blend.py` and `optim/constraint_geometry.py`; shared core `routed_projection.py`, `reference.py:RoutedMLP`, `audio.py:AudioResponseCritic`. These optimizer formulas are shared dependencies, not a new optimizer implementation.
 
 Calculated 2026-11-14. Counts, live runtime qualification and memory requirements are separate facts.
+
+## Measured Joint2 decision workflow
+
+The following local limits apply to the **fastino/GLiDE-0.4B** revision in
+[the recorded trial](docs/complete-decision-panels.json) and the fixed
+concise-preference dataset. The Studio entry for a different base remains
+unqualified. CPU time is limited to one core, with swap disabled and no GPU.
+Wall time runs from scope submission through the last decision. The first
+update is observed when its log entry appears. It falls inside the fit interval.
+
+| Inputs | Host cap | Preparation | First update | Fit and export | Full decision replay | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Verified reuse | 3 GiB | 3.68 s | 10.22 s | 60.47 s | 805.36 s | 869.51 s |
+
+With a 3 GiB host limit the initial 216-row cache took 741.50 seconds.
+That first driver stopped after export when all candidates tied. We verified
+the frozen cache and readout hashes before reusing them and reproduced
+all three original RAW packet digests. Cold preparation at 2.5 GiB was
+killed by the memory limit after 21.54 seconds and has no success claim.
+
+The experiment ran 128 updates per candidate at batch eight, plus one
+resume-proof update. All three learning rates tied at zero development gain.
+One encoder load served 36 test requests without a slider and 36 requests
+at each of strengths zero and one for each saved slider. This accounts for
+252 public decisions per run, including the four controls in every pass.
+All zero-strength probabilities match their unloaded counterparts exactly.
+The concise count was 3/32 before steering, then 3/32, 2/32 and 2/32 at
+strength one for G rates 0.0001, 0.001 and 0.01 respectively. Each retained
+all four preferred control decisions. No slider improved this endpoint.
