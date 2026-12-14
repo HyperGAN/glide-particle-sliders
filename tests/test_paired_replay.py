@@ -111,7 +111,16 @@ def test_pinned_complete_pretrained_replays():
     proof = json.loads((root / "docs/complete-decision-panels.json").read_text())
     rows = [row for row in json.loads((root / "data/concise-preference-v1.json").read_text())["rows"]
             if row["split"] == "test"]
-    assert len(rows) == 36 and len(proof["runs"]) > 0
+    assert len(rows) == 36
+    cold = [r for r in proof["runs"] if r["cache_state"] == "fresh"]
+    assert cold and min(r["ram_mib"] for r in cold) == 2816
+    assert any(r["cache_state"] == "verified reuse" for r in proof["runs"])
+    for run in cold:
+        compare = run["comparison"]
+        assert [c["index"] for c in compare] == [0, 1, 2]
+        assert sum(c["tensor_count"] for c in compare) == 57
+        assert all(c["network_equal"] for c in compare)
+        assert all(set(c["fields"]) <= {"/origin/training_manifest_sha256", "/sha256"} for c in compare)
     assert proof["failed"][0]["memory_mib"] == 2560
     for run in proof["runs"]:
         live = run["live"]

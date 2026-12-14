@@ -62,12 +62,20 @@ update is observed when its log entry appears. It falls inside the fit interval.
 | Inputs | Host cap | Preparation | First update | Fit and export | Full decision replay | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Verified reuse | 3 GiB | 3.68 s | 10.22 s | 60.47 s | 805.36 s | 869.51 s |
+| Fresh | 2.75 GiB | 711.48 s | 712.68 s | 47.03 s | 789.58 s | 1548.09 s |
 
 With a 3 GiB host limit the initial 216-row cache took 741.50 seconds.
 That first driver stopped after export when all candidates tied. We verified
 the frozen cache and readout hashes before reusing them and reproduced
 all three original RAW packet digests. Cold preparation at 2.5 GiB was
-killed by the memory limit after 21.54 seconds and has no success claim.
+killed by the memory limit after 21.54 seconds.
+
+A separate complete fresh worker at 2.75 GiB produced the same 57 learned
+tensors across the three packets. The new training manifest changed the
+provenance and packet hashes. Comparing the tensors and replaying the saved
+files avoids treating different packet hashes as proof of a learned change.
+At this smallest successful host cap the 252 decisions cost 789.58 seconds,
+about 51% of wall time. These runs used local CPU resources only.
 
 The experiment ran 128 updates per candidate at batch eight, plus one
 resume-proof update. All three learning rates tied at zero development gain.
