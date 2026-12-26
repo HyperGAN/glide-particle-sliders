@@ -31,9 +31,24 @@ def test_shared_experiment_selects_dev_then_reloads_raw_export(tmp_path):
     assert cli._selected_export(selected)["sha256"] == selected["export_packet_sha256"]
     with pytest.raises(ValueError, match="selected candidate"):
         cli._selected_export(dict(selected, export=other["export"]))
-    historical = dict(selected)
+    from particle_sliders.export_v2 import EXPORT_V2, verify_receipt
+    from particle_sliders.response import open_response
+    from particle_sliders.lifecycle import SessionConfig
+
+    receipt = verify_receipt(selected["export"])
+    assert selected["export_policy"] == EXPORT_V2
+    assert receipt["checkpoint_sha256"] == selected["snapshots"][-1]["checkpoint_sha256"]
+    with pytest.raises(ValueError, match="receipt"):
+        cli._selected_export(dict(selected, export_receipt_sha256="0" * 64))
+    # A historical candidate really was exported from its uncalibrated FULL.
+    old = tmp_path / "historical.pt"
+    config = SessionConfig.from_dict(selected["config"])
+    with open_response(config, resume=selected["final_checkpoint"]) as session:
+        previous = session.export_inference(old)
+    historical = dict(selected, export=str(old))
+    del historical["export_receipt_sha256"], historical["export_policy"]
     del historical["export_packet_sha256"]
-    assert cli._selected_export(historical)["sha256"] == selected["export_packet_sha256"]
+    assert cli._selected_export(historical)["sha256"] == previous["sha256"]
     with pytest.raises(ValueError, match="selected final checkpoint"):
         cli._selected_export(dict(historical, export=other["export"]))
     assert result["resume_proof"]["exact_packet_match"]

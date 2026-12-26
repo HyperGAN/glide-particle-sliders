@@ -1,7 +1,7 @@
 """Exact product and shared implementation source records."""
 ORIGINAL_SOURCES = {'__init__.py': {'file': '__init__.py',
                  'bytes': 230,
-                 'sha256': '78e4b7d91d3e24357ee82948d893ba56f6aaed3995230321cb916ae2995d624d'},
+                 'sha256': '91ff2f1d2fc03235018e9fccb745542aa151f1758fc161e439c51005dc3f6f18'},
  'binding.py': {'file': 'binding.py',
                 'bytes': 23413,
                 'sha256': '8fd5cd72ff788887601b88d8abdaff782f60d7b7f006dd00ccdcc923ea8f6e9e'},
