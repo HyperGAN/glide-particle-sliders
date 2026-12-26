@@ -2,9 +2,11 @@
 
 **Calculated memory:** Native CPU encoder/cache preparation: **8 GiB host / 0 GiB GPU** at batch 2/512 tokens. Cached-head training: **4 GiB host**, with encoder unloaded. [Full memory ledger and limits](MEMORY.md). These are planning estimates, not measured peaks.
 
-Native text-decision readout particles for [`fastino/GLiDE-0.4B`](https://huggingface.co/fastino/GLiDE-0.4B), using ParticleGAN 0.17.0. Fresh `glide-particle-sliders experiment` runs use the joint2 shared-net generator (`particle-joint2-r16-v1`, backend `glide-readout-joint2`) on the frozen decision readout. A shared width-128 joint comparator critic (fixed-stateless spectral norm) scores the two output logits against each row’s own teacher and neutral with common noise σ = 0.15. The generator has rank 16, alpha 8, one shared mixing net of width 384 and one 256 × 4 cloud. Archived Anima V2 (`glide-readout-anima-v2`, cycle28 branch width 96, paired-form critic) RAWs still load under their own backend name; their FULLs resume with the product revision that wrote them. The cached encoder stays frozen. Each row supplies one position to the critic. RAW output is evaluated with `ema_decay=None`. Built with Fastino GLiDE.
+Native text-decision readout particles for [`fastino/GLiDE-0.4B`](https://huggingface.co/fastino/GLiDE-0.4B), using ParticleGAN 0.18.1. Fresh `glide-particle-sliders experiment` runs use the joint2 shared-net generator (`particle-joint2-r16-v1`, backend `glide-readout-joint2`) on the frozen decision readout. A shared width-128 joint comparator critic (fixed-stateless spectral norm) scores the two output logits against each row’s own teacher and neutral with common noise σ = 0.15. The generator has rank 16, alpha 8, one shared mixing net of width 384 and one 256 × 4 cloud. Archived Anima V2 (`glide-readout-anima-v2`, cycle28 branch width 96, paired-form critic) RAWs still load under their own backend name; their FULLs resume with the product revision that wrote them. The cached encoder stays frozen. Each row supplies one position to the critic. RAW output is evaluated with `ema_decay=None`. Built with Fastino GLiDE.
 
-The pretrained result below is an Anima V2 run from before the joint2 port; no joint2 pretrained run has been made yet. A pretrained 0.4B run measured **zero concise-choice transitions** on the held-out set. After 128 paired updates at G LR 0.00075, the same 3 of 32 main choices were concise at strengths 0, 0.25, 0.5, 0.75 and 1. All four controls stayed correct. The frozen positive-prompt teacher itself chose concise on 1 of 32 main rows. This run adapted GLiDE’s single decision readout and shows no intended-effect gain for that configuration. The frozen encoder, FULL next update, standalone RAW and public API replay checks passed. [Configuration, transition probabilities and held-out counts](docs/paired-native-effect-20261206.json).
+The [pretrained Joint2 run](docs/complete-decision-panels.json) tied all three learning rates at zero development gain. We replayed every tied RAW with the full 0.4B encoder. The original model selected 3 of 32 concise answers. At strength one the three exports selected 3, 2 and 2. All four controls remained correct. This experiment does not establish an improvement.
+
+The earlier Anima V2 run predates the Joint2 port. A pretrained 0.4B run measured **zero concise-choice transitions** on the held-out set. After 128 paired updates at G LR 0.00075, the same 3 of 32 main choices were concise at strengths 0, 0.25, 0.5, 0.75 and 1. All four controls stayed correct. The frozen positive-prompt teacher itself chose concise on 1 of 32 main rows. This run adapted GLiDE’s single decision readout and shows no intended-effect gain for that configuration. The frozen encoder, FULL next update, standalone RAW and public API replay checks passed. [Configuration, transition probabilities and held-out counts](docs/paired-native-effect-20261206.json).
 
 For the 0.16.0 HNDL readout, normalized and scoped RAW/FULL cohorts, use their [original product and dependency pins](https://github.com/HyperGAN/glide-particle-sliders/tree/1682f45). Saved ParticleGAN 0.11.1 runs use their original dependency pins. The previous
 main preserves that readout runtime and the scoped API.
@@ -57,16 +59,24 @@ unmeasured for this scorer. [Shared steering methods](https://github.com/HyperGA
 
 The installed software fixtures use Python 3.12, Torch 2.13.0+cpu,
 Transformers 5.3.0, Tokenizers 0.22.2 and HNDL 0.10.0. Pretrained
-encoder and finished-output qualification for Unified v17 is pending.
+encoder and finished-output qualification for Unified v20 is pending.
 
-Use an editable install for the receipt-producing CLI. It reads the checkout's
-package metadata and native lock. The shared core is an immutable Git dependency
+The CLI reads the package metadata and native lock from the checkout or the
+installed wheel. The shared core is an immutable Git dependency
 and the HNDL builder and graph assets are pinned directly by this product.
 
-The current `experiment` command ranks the mean matched main-case concise-choice
+The `experiment` command applies Export v2 using training groups alone. It
+checks the delivered weights against the live calibrated model and reopens each
+`raw-inference.pt` for development scoring. Keep its `.export-v2.json` receipt
+with the file for replay. FULL checkpoints retain the training state.
+
+Selection ranks the mean matched main-case concise-choice
 gain at strength 1 versus OFF. SSE stays diagnostic. All tied best candidates
-retain their RAW exports. The TEST and live-check workflow requires a unique
-winner. Existing experiments and their inputs are archived with their old pins.
+retain their RAW exports. The default live check requires a unique
+winner. Add `--all-maxima` to test every maximum at strengths zero and one,
+including ties. This loads the encoder once, runs the full public decision API
+and writes `complete-replay.json` alongside the original results.
+No test case participates in selection. Existing experiments and their inputs are archived with their old pins.
 
 ```bash
 python3.12 -m venv .venv
@@ -83,11 +93,11 @@ CUDA_VISIBLE_DEVICES='' .venv/bin/glide-particle-sliders experiment \
 CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
   .venv/bin/glide-particle-sliders live-check \
   --model-dir artifacts/native-model --cache artifacts/cache.pt \
-  --experiment artifacts/engine-run-1
+  --experiment artifacts/engine-run-1 --all-maxima --threads 1
 .venv/bin/python -m pytest -q
 ```
 
-The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The paired default installs shared core `d19d573645001a4bdffebe933d79911319965d21` (core 0.17.0, joint2) with the `unified_v17` recipe. The HNDL readout, normalized and residual backends now also run on core 0.17.0; artifacts saved under the original core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b` resume with the original pins. Downloading is a separate preparation step. Training and live checks load local files.
+The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The paired default installs shared core `0fcc428add5f94378cf57e7170c682d20b814b50` (core 0.18.1, joint2) with the `unified_v20` recipe. The HNDL readout, normalized and residual backends now also run on core 0.18.1; artifacts saved under the original core `9e3a89867cf98109c0cc8e8ef7800449697bfdd9` resume with the original pins. Downloading is a separate preparation step. Training and live checks load local files.
 
 In that historical workflow, output directories were immutable. Each candidate wrote per-update logs, checkpoints at32/64/128 and a RAW inference artifact. The original128-update search selected minimum RAW FP64 equal-example relative SSE, then evaluated test results; its32→33 proof deliberately compared one next update. Those completed results and code remain unchanged, including the historical finish-every-finite-arm policy. They are not future search/proof/confirmation requirements. Current selection uses only equal-case main concise-choice ON−OFF, retains the four full ties, and reuses completed work without replaying updates.
 

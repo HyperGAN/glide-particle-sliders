@@ -84,8 +84,8 @@ def test_no_ema_is_enforced_before_update(cache):
         assert run.ema.values is None
         assert run.game.prior.z is run.game.backend.particles
         assert run.game._signature["generator_arm"] == "routed_particle_gan"
-        assert run.game.recipe.optimizer_family == "unified_v17_equil"
-        assert run.game.recipe.critic_formulation == "unified_v17"
+        assert run.game.recipe.optimizer_family == "unified_v20_equil"
+        assert run.game.recipe.critic_formulation == "unified_v20"
         assert run.game.recipe.ema_decay == 0.
 
 

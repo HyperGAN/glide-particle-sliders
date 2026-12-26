@@ -29,13 +29,19 @@ def now():
 
 
 def source_receipt():
-    root = Path(__file__).resolve().parents[2]
-    paths = [*root.glob("src/**/*.py"), root / "pyproject.toml", root / "native-model.lock.json"]
+    package = Path(__file__).resolve().parent
+    root = package.parent.parent
+    if package.parent.name != "src":
+        # Wheels install the two source manifests alongside the distribution.
+        from sysconfig import get_path
+        root = Path(get_path("data")) / "share" / "glide-particle-sliders"
+    sources = {"src/" + str(p.relative_to(package.parent)): sha256(p) for p in package.rglob("*.py")}
+    sources.update({name: sha256(root / name) for name in ("pyproject.toml", "native-model.lock.json")})
     packages = {}
     for name in ("particle-sliders-core", "particlegan", "hypergan", "hndl", "torch", "transformers", "tokenizers", "safetensors"):
         dist = distribution(name)
         packages[name] = dict(version=dist.version, direct_url=json.loads(dist.read_text("direct_url.json") or "{}"))
-    return dict(product_sources={str(p.relative_to(root)): sha256(p) for p in paths}, packages=packages,
+    return dict(product_sources=sources, packages=packages,
                 core_commit=packages["particle-sliders-core"]["direct_url"].get("vcs_info", {}).get("commit_id"),
                 model_revision=MODEL_REVISION)
 
@@ -61,10 +67,20 @@ def session_report(session, cache, split, strength=1.):
                        cache["neutral_logits"][indices], [cache["metadata"]["dataset"][i] for i in indices])
 
 
+def delivered_report(inference, cache, split, strength=1.):
+    """Use the same single-row readout geometry as the training diagnostics."""
+    indices = [i for i, s in enumerate(cache["splits"]) if s == split]
+    values = torch.cat([inference.response(hidden=cache["neutral_hidden"][i:i+1], strength=strength)
+                        for i in indices])
+    return diagnostics(values, cache["teacher_logits"][indices], cache["neutral_logits"][indices],
+                       [cache["metadata"]["dataset"][i] for i in indices])
+
+
 def run_experiment(cache_file, readout_file, output_dir, *, steps=128, rates=(.0001, .001, .01), batch=8, threads=4):
     """Three equal-horizon candidates; select on DEV before opening TEST results."""
     from particle_sliders.response import open_response
-    from particle_sliders.inference import open_inference
+    from particle_sliders.inference import open_inference, read_inference
+    from particle_sliders.export_v2 import export_weights, write_receipt
     if type(steps) is not int or steps < 2:
         raise ValueError("at least two declared updates required")
     if not rates or len(set(rates)) != len(rates) or any(isinstance(r, bool) or not math.isfinite(r) or r <= 0 for r in rates):
@@ -90,6 +106,8 @@ def run_experiment(cache_file, readout_file, output_dir, *, steps=128, rates=(.0
     base_options = dict(cache_file=str(Path(cache_file).resolve()), steps=steps, batch=batch, seed=7,
                         device="cpu", d_lr_mult=18., prior_lr_mult=30., ema_decay=None)
     train_idx = [i for i, s in enumerate(cache["splits"]) if s == "train"]
+    groups = [cache["metadata"]["dataset"][i]["group"] for i in train_idx]
+    inference_options = {"readout_file": str(Path(readout_file).resolve())}
     bias = position_bias(cache["teacher_logits"][train_idx], cache["neutral_logits"][train_idx])
     # No test measurement during fitting or candidate selection.
     report["dev_baselines"] = dict(off=assess(cache, "dev", cache["neutral_logits"]),
@@ -151,20 +169,35 @@ def run_experiment(cache_file, readout_file, output_dir, *, steps=128, rates=(.0
                 if run.ema.values is not None or run.ema.decay is not None:
                     raise RuntimeError("weight EMA unexpectedly enabled")
                 candidate["export"] = str(candidate_dir / "raw-inference.pt")
-                exported = run.export_inference(candidate["export"], selection="raw")
+                with export_weights(run.game, groups=groups, observation=run.binding.observation) as receipt:
+                    exported = run.export_inference(candidate["export"], selection="raw")
+                    live = run.game.network.state_dict()
+                    saved = read_inference(candidate["export"])["network"]
+                    if (live.keys() != saved.keys()
+                            or any(not torch.equal(value.cpu(), saved[key]) for key, value in live.items())):
+                        raise RuntimeError("RAW export differs from the live calibrated weights")
+                    expected_dev = session_report(run, cache, "dev")
+                    slider = run.game.backend.slider
+                    candidate["native_mechanics"] = dict(
+                        particle_bank_l2_change=float((slider.particles.detach() - initial_bank).double().norm()),
+                        active_up_weight_l2=float(slider.adapter.up.weight[:2].detach().double().norm()),
+                        inactive_up_weight_max=float(slider.adapter.up.weight[2:].detach().abs().max()),
+                        frozen_readout_exact=torch.equal(slider.model.weight.detach().cpu(), cache["readout_weight"]),
+                        ema_decay=run.ema.decay, ema_shadow_count=0 if run.ema.values is None else len(run.ema.values))
+                write_receipt(candidate["export"], dict(receipt, packet_sha256=exported["sha256"],
+                              checkpoint_sha256=candidate["snapshots"][-1]["checkpoint_sha256"]))
+                candidate["export_policy"] = receipt["policy"]
+                candidate["export_receipt_sha256"] = sha256(candidate["export"] + ".export-v2.json")
                 candidate["export_packet_sha256"] = exported["sha256"]
                 candidate["final_checkpoint"] = str(candidate_dir / f"step-{steps}.pt")
                 candidate["status"] = "completed"
                 candidate["completed_steps"] = run.game.completed_steps
-                candidate["dev"] = candidate["snapshots"][-1]["dev"]
+                _selected_export(candidate)
+                with open_inference(candidate["export"], operation="response", options=inference_options) as inference:
+                    candidate["dev"] = delivered_report(inference, cache, "dev")
+                if candidate["dev"] != expected_dev:
+                    raise RuntimeError("RAW export differs from the live calibrated readout")
                 candidate["intended_effect"] = candidate["dev"]["concise_choice_rate_main"] - off
-                slider = run.game.backend.slider
-                candidate["native_mechanics"] = dict(
-                    particle_bank_l2_change=float((slider.particles.detach() - initial_bank).double().norm()),
-                    active_up_weight_l2=float(slider.adapter.up.weight[:2].detach().double().norm()),
-                    inactive_up_weight_max=float(slider.adapter.up.weight[2:].detach().abs().max()),
-                    frozen_readout_exact=torch.equal(slider.model.weight.detach().cpu(), cache["readout_weight"]),
-                    ema_decay=run.ema.decay, ema_shadow_count=0 if run.ema.values is None else len(run.ema.values))
             finally:
                 log.close()
         write_json(root / "progress.json", report)
@@ -180,28 +213,24 @@ def run_experiment(cache_file, readout_file, output_dir, *, steps=128, rates=(.0
         report["test_baselines"] = dict(off=assess(cache, "test", cache["neutral_logits"]),
                                         explicit_teacher=assess(cache, "test", cache["teacher_logits"]),
                                         constant_slot_bias=assess(cache, "test", cache["neutral_logits"].double() + bias))
-        cfg = config(**{k: v for k, v in selected["config"]["options"].items()})
-        with open_response(cfg, resume=selected["final_checkpoint"]) as run:
-            report["winner_test"] = session_report(run, cache, "test")
-            report["strength_sweep_test"] = {str(a): session_report(run, cache, "test", a) for a in (0., .25, .5, .75, 1.)}
-            report["actual_off_dev"] = session_report(run, cache, "dev", 0.)
+        _selected_export(selected)
+        with open_inference(selected["export"], operation="response", options=inference_options) as inference:
+            report["strength_sweep_test"] = {str(a): delivered_report(inference, cache, "test", a)
+                                             for a in (0., .25, .5, .75, 1.)}
+            report["winner_test"] = report["strength_sweep_test"]["1.0"]
+            report["actual_off_dev"] = delivered_report(inference, cache, "dev", 0.)
             report["actual_off_test"] = report["strength_sweep_test"]["0.0"]
             # Input-independent and scrambled-context diagnostics help identify whether
             # an apparent logit fit is only a generic positional edit.
             with torch.no_grad():
-                learned = run.game.backend.slider.response(cache["neutral_hidden"], strength=1.)
+                learned = inference.response(hidden=cache["neutral_hidden"], strength=1.)
                 direct = torch.nn.functional.linear(cache["neutral_hidden"], cache["readout_weight"])[:, :2]
                 delta = learned - direct
                 scrambled = cache["neutral_logits"] + delta.roll(1, 0)
             report["native_batch_roundoff"] = dict(max_logit_difference=float((direct - cache["neutral_logits"]).abs().max()),
                 explanation="cached encoder/readout batch2; shared response readout batch1; actual OFF scores are measured separately")
             report["scrambled_delta_test"] = assess(cache, "test", scrambled)
-            export_path = selected["export"]
-            with open_inference(export_path, operation="response", options={"readout_file": str(Path(readout_file).resolve())}) as inference:
-                restored = inference.response(hidden=cache["neutral_hidden"], strength=1.)
-                if not torch.equal(learned, restored):
-                    raise RuntimeError("RAW native-only export differs from training network")
-                report["raw_export_exact"] = True
+            report["raw_export_exact"] = True
     report["actual_updates"] = dict(sweep=sum(c["completed_steps"] for c in report["candidates"]),
                                     proof_additional_physical=1, deliberate_duplicate=1, replayed_prefix=0,
                                     total_physical=sum(c["completed_steps"] for c in report["candidates"]) + 1)
@@ -220,6 +249,14 @@ def _selected_export(winner):
     if "export_packet_sha256" in winner:
         if packet["sha256"] != winner["export_packet_sha256"]:
             raise ValueError("RAW export differs from the selected candidate")
+        if "export_receipt_sha256" in winner or "export_policy" in winner:
+            from particle_sliders.export_v2 import verify_receipt
+            receipt = verify_receipt(winner["export"])
+            if (receipt.get("policy") != winner.get("export_policy")
+                    or receipt.get("packet_sha256") != packet["sha256"]
+                    or receipt.get("checkpoint_sha256") != winner["snapshots"][-1]["checkpoint_sha256"]
+                    or sha256(str(winner["export"]) + ".export-v2.json") != winner.get("export_receipt_sha256")):
+                raise ValueError("RAW export receipt differs from the selected candidate")
     else:
         # Earlier selections pinned their final FULL packet, before RAW hashes
         # were included in the experiment report.
@@ -315,6 +352,8 @@ def main():
     p.add_argument("--dataset", default="data/concise-preference-v1.json")
     p.add_argument("--cache", required=True); p.add_argument("--experiment", required=True)
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--all-maxima", action="store_true",
+                   help="Replay every dev maximum at zero and one on the full test split")
     args = parser.parse_args()
     if args.command == "response":
         import torch
@@ -331,6 +370,14 @@ def main():
                                 rates=tuple(args.rates), batch=args.batch, threads=args.threads)
         print(json.dumps(dict(winners=[row["generator_lr"] for row in result["winners"]],
                               test=result.get("winner_test"), actual_updates=result["actual_updates"])), flush=True)
+    elif args.all_maxima:
+        from .paired_replay import replay_maxima
+        report = replay_maxima(args.model_dir, args.lock, args.dataset, args.cache, args.experiment,
+                               threads=args.threads)
+        dest = Path(args.experiment) / "complete-replay.json"
+        write_json(dest, report)
+        print(json.dumps(dict(live_public_api=True, cases=len(report["ids"]),
+                              candidates=len(report["candidates"]), report=str(dest))), flush=True)
     else:
         result = live_check(args.model_dir, args.lock, args.dataset, args.cache, args.experiment, threads=args.threads)
         print(json.dumps(dict(live_public_api=True, example_ids=result["example_ids"])), flush=True)

@@ -8,10 +8,10 @@ version = "0.2.0"
 description = "Native GLiDE decision-readout particles using the shared particle-sliders lifecycle"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@d19d573645001a4bdffebe933d79911319965d21#subdirectory=packages/particle-sliders-core",
-  "particlegan==0.17.0",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@0fcc428add5f94378cf57e7170c682d20b814b50#subdirectory=packages/particle-sliders-core",
+  "particlegan==0.18.1",
   "hndl==0.10.0",
-  "hypergan @ git+https://github.com/HyperGAN/HyperGAN.git@5f368a3770cf5bdae0448995c9f76e29af8049f7",
+  "hypergan @ git+https://github.com/HyperGAN/HyperGAN.git@872f00cf5535280c3eb54c18cd1ba1f2b01f1922",
   "transformers==5.3.0", "tokenizers==0.22.2", "safetensors==0.8.0", "pillow>=11",
 ]
 
@@ -47,7 +47,10 @@ where = ["src"]
 [tool.setuptools.package-data]
 glide_particle_sliders = ["fibo_*.hndl", "fibo_hndl_010_sources.json"]
 
+[tool.setuptools.data-files]
+"share/glide-particle-sliders" = ["pyproject.toml", "native-model.lock.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-markers = ["legacy_pg: HNDL readout, normalized and residual cohorts (moved from 0.16.0 to core 0.17.0)"]
+markers = ["legacy_pg: HNDL readout, normalized and residual cohorts (moved from 0.16.0 to core 0.18.1)"]
