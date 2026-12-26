@@ -61,11 +61,16 @@ The installed software fixtures use Python 3.12, Torch 2.13.0+cpu,
 Transformers 5.3.0, Tokenizers 0.22.2 and HNDL 0.10.0. Pretrained
 encoder and finished-output qualification for Unified v20 is pending.
 
-Use an editable install for the receipt-producing CLI. It reads the checkout's
-package metadata and native lock. The shared core is an immutable Git dependency
+The CLI reads the package metadata and native lock from the checkout or the
+installed wheel. The shared core is an immutable Git dependency
 and the HNDL builder and graph assets are pinned directly by this product.
 
-The current `experiment` command ranks the mean matched main-case concise-choice
+The `experiment` command applies Export v2 using training groups alone. It
+checks the delivered weights against the live calibrated model and reopens each
+`raw-inference.pt` for development scoring. Keep its `.export-v2.json` receipt
+with the file for replay. FULL checkpoints retain the training state.
+
+Selection ranks the mean matched main-case concise-choice
 gain at strength 1 versus OFF. SSE stays diagnostic. All tied best candidates
 retain their RAW exports. The default live check requires a unique
 winner. Add `--all-maxima` to test every maximum at strengths zero and one,
@@ -92,7 +97,7 @@ CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
 .venv/bin/python -m pytest -q
 ```
 
-The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The paired default installs shared core `9e3a89867cf98109c0cc8e8ef7800449697bfdd9` (core 0.18.1, joint2) with the `unified_v20` recipe. The HNDL readout, normalized and residual backends now also run on core 0.18.1; artifacts saved under the original core `9e3a89867cf98109c0cc8e8ef7800449697bfdd9` resume with the original pins. Downloading is a separate preparation step. Training and live checks load local files.
+The model revision is `6bda7ab91aeb36dcad6d27828a8871e548c7fc71`. Every required asset is SHA256-locked. The paired default installs shared core `0fcc428add5f94378cf57e7170c682d20b814b50` (core 0.18.1, joint2) with the `unified_v20` recipe. The HNDL readout, normalized and residual backends now also run on core 0.18.1; artifacts saved under the original core `9e3a89867cf98109c0cc8e8ef7800449697bfdd9` resume with the original pins. Downloading is a separate preparation step. Training and live checks load local files.
 
 In that historical workflow, output directories were immutable. Each candidate wrote per-update logs, checkpoints at32/64/128 and a RAW inference artifact. The original128-update search selected minimum RAW FP64 equal-example relative SSE, then evaluated test results; its32→33 proof deliberately compared one next update. Those completed results and code remain unchanged, including the historical finish-every-finite-arm policy. They are not future search/proof/confirmation requirements. Current selection uses only equal-case main concise-choice ON−OFF, retains the four full ties, and reuses completed work without replaying updates.
 

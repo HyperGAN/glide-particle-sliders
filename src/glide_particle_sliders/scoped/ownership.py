@@ -28,7 +28,7 @@ def guard():
             raise RuntimeError('genuine original/new namespace RECORD ownership required:'+relative)
         data=p.read_bytes();digest=base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b'=').decode()
         if r.size!=len(data)or r.hash.value!=digest:raise RuntimeError('GLiDE installed Source/RECORD differs:'+relative)
-    return dict(original_core='0.18.1@9e3a8986',PG='0.18.1',original_guards=True,genuine_owning_RECORD=True)
+    return dict(original_core='0.18.1@0fcc428a',PG='0.18.1',original_guards=True,genuine_owning_RECORD=True)
 
 def sources():
     from glide_particle_sliders import binding as original

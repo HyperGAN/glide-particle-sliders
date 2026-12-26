@@ -6,7 +6,7 @@ old FULL/RAW checkpoints keep their original routes. Completed cohorts are not
 reset or migrated.
 
 Use a genuinely installed `glide-particle-sliders==0.1.0` in its compatible
-core 0.18.1 at Git commit 9e3a8986, ParticleGAN 0.18.1, HNDL 0.10.0 and the pinned HyperGAN builder. Original Source
+core 0.18.1 at Git commit 0fcc428a, ParticleGAN 0.18.1, HNDL 0.10.0 and the pinned HyperGAN builder. Original Source
 and noneditable core-origin guards remain active. Generated RECORD must own
 the reviewed product modules, vendored graph assets and scoped files. A Source
 prepend, editable checkout or counterfeit metadata cannot replace that owner.
